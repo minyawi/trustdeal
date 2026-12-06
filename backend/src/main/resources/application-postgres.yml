@@ -1,0 +1,20 @@
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/trustdeal}
+    username: ${DB_USERNAME:trustdeal}
+    password: ${DB_PASSWORD:trustdeal}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+  h2:
+    console:
+      enabled: false
+
+trustdeal:
+  security:
+    mode: ${TRUSTDEAL_SECURITY_MODE:none}

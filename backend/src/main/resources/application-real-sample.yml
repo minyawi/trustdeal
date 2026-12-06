@@ -1,0 +1,43 @@
+server:
+  port: 8080
+
+trustdeal:
+  ingestion:
+    # Désactive le flux de démo JSON pour utiliser une vraie source.
+    demo-feed-enabled: false
+    scheduled-enabled: false
+  sources:
+    affiliate:
+      # Source "réelle" au sens pipeline : un flux CSV lu comme un vrai flux affilié.
+      # Remplacez ensuite location + mapping par l'URL de votre réseau (Awin, Effiliation, Kwanko...).
+      enabled: true
+      feeds:
+        - id: sample-affiliate
+          format: CSV
+          location: classpath:feeds/affiliate-sample.csv
+          charset: UTF-8
+          delimiter: ";"
+          has-header: true
+          currency: EUR
+          mapping:
+            externalId: external_id
+            gtin: ean
+            title: name
+            brand: brand
+            category: category
+            description: description
+            price: price
+            shipping: shipping
+            currency: currency
+            url: url
+            inStock: stock
+            merchantName: merchant_name
+            merchantDomain: merchant_domain
+            merchantCountry: merchant_country
+    shopify:
+      # Ajoutez vos boutiques Shopify autorisées ici (une par domaine).
+      enabled: false
+      currency: EUR
+      max-pages: 2
+      page-size: 250
+      stores: []

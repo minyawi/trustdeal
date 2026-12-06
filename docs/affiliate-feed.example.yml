@@ -1,0 +1,137 @@
+# Exemple — flux affilié CSV/XML (prêt à copier)
+
+Ce fichier montre une configuration **prête à adapter** pour récupérer des deals via un
+flux affilié. Copiez les blocs utiles dans `backend/src/main/resources/application.yml`
+ou dans un profil `application-prod.yml`.
+
+## 1. Tester localement avec le flux d'exemple (gratuit, sans compte)
+
+Le dépôt contient un petit flux CSV : `backend/src/main/resources/feeds/affiliate-sample.csv`.
+
+```yaml
+trustdeal:
+  ingestion:
+    demo-feed-enabled: false
+  sources:
+    affiliate:
+      enabled: true
+      feeds:
+        - id: sample-affiliate
+          format: CSV
+          location: classpath:feeds/affiliate-sample.csv
+          charset: UTF-8
+          delimiter: ";"
+          has-header: true
+          currency: EUR
+          mapping:
+            externalId: external_id
+            gtin: ean
+            title: name
+            brand: brand
+            category: category
+            description: description
+            price: price
+            shipping: shipping
+            currency: currency
+            url: url
+            inStock: stock
+            merchantName: merchant_name
+            merchantDomain: merchant_domain
+            merchantCountry: merchant_country
+```
+
+Lancer :
+
+```bash
+export JAVA_HOME=~/tools/jdk21
+export PATH=$JAVA_HOME/bin:~/tools/maven/bin:$PATH
+cd trustdeal/backend
+mvn spring-boot:run
+# dans un autre terminal :
+curl -X POST http://localhost:8080/api/ingestion/run
+curl http://localhost:8080/api/ingestion/sources
+curl http://localhost:8080/api/deals
+```
+
+Résultat attendu : source `affiliate`, 3 offres créées.
+
+## 2. Passer à un vrai flux affilié (Awin / Effiliation / Kwanko / CJ / Rakuten)
+
+1. Créez un compte éditeur gratuit sur le réseau.
+2. Postulez aux programmes marchands.
+3. Récupérez l'URL du flux produit (CSV/XML) + votre clé.
+4. Adaptez le mapping aux noms de colonnes du réseau.
+
+Exemple Awin (colonnes typiques, à vérifier dans votre export) :
+
+```yaml
+trustdeal:
+  ingestion:
+    demo-feed-enabled: false
+  sources:
+    affiliate:
+      enabled: true
+      feeds:
+        - id: awin-fr
+          format: CSV
+          location: "https://productdata.awin.com/datafeed/download/apikey/VOTRE_CLE/language/fr/fid/VOTRE_FID/columns/aw_deep_link,product_name,aw_product_id,merchant_product_id,merchant_image_url,description,merchant_category,search_price,merchant_name,merchant_id,category_name,category_id,aw_image_url,currency,store_price,delivery_cost,merchant_deep_link,language,last_updated,display_price,data_feed_id,brand_name,brand_id,colour,product_short_description,specifications,condition,product_model,model_number,dimensions,keywords,promotional_text,product_type,commission_group,merchant_product_category_path,merchant_product_second_category,merchant_product_third_category,rrp_price,saving,ean,is_for_sale,promoted,product_GTIN,in_stock,stock_quantity,stock_status,size,merchant_domain"
+          charset: UTF-8
+          delimiter: ","
+          has-header: true
+          currency: EUR
+          mapping:
+            externalId: aw_product_id
+            gtin: ean
+            title: product_name
+            brand: brand_name
+            category: merchant_category
+            description: description
+            price: search_price
+            shipping: delivery_cost
+            currency: currency
+            url: aw_deep_link
+            inStock: in_stock
+            merchantName: merchant_name
+            merchantDomain: merchant_domain
+```
+
+> Important : l'URL exacte et les colonnes dépendent du réseau et de votre export.
+> Commencez par télécharger un petit extrait du flux et ajustez le mapping.
+
+## 3. Exemple XML
+
+```yaml
+trustdeal:
+  sources:
+    affiliate:
+      enabled: true
+      feeds:
+        - id: partenaire-xml
+          format: XML
+          location: https://partenaire.example/feed.xml
+          record-tag: product
+          currency: EUR
+          mapping:
+            externalId: id
+            gtin: gtin
+            title: name
+            brand: brand
+            category: category
+            description: description
+            price: price
+            shipping: shipping
+            url: url
+            inStock: availability
+            merchantName: merchant/name
+            merchantDomain: merchant/domain
+            merchantCountry: merchant/country
+```
+
+## 4. Bonnes pratiques
+
+- Ne commitez jamais une clé API : utilisez une variable d'environnement ou un fichier local ignoré.
+- Désactivez `demo-feed-enabled` en production.
+- N'utilisez que des flux autorisés par le réseau/marchand.
+- Surveillez `GET /api/ingestion/runs` : `itemsSkipped` élevé = mapping à corriger.
+- Sans métadonnées vendeur (SIREN, avis, ancienneté), le score de confiance reste bas : c'est normal.
+- L'IA n'invente pas les offres : si la source n'est pas ingérée, le deal n'existe pas dans TrustDeal.

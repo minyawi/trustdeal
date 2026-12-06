@@ -1,0 +1,3 @@
+external_id;ean;name;brand;category;price;shipping;currency;url;stock;merchant_name;merchant_domain;merchant_country
+feed-1;3700000000011;Tapis de yoga premium;YogaPro;Sport;29,90;4,90;EUR;https://yogapro.example/tapis;1;YogaPro;yogapro.example;FR
+feed-2;3700000000028;Haltères 10 kg;IronGym;Sport;49.00;0;EUR;https://irongym.example/halteres;oui;IronGym;irongym.example;FR

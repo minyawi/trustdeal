@@ -1,0 +1,58 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-trustdeal}
+      POSTGRES_USER: ${POSTGRES_USER:-trustdeal}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-trustdeal}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-trustdeal} -d ${POSTGRES_DB:-trustdeal}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build:
+      context: ./backend
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-postgres}
+      DB_URL: ${DB_URL:-jdbc:postgresql://db:5432/${POSTGRES_DB:-trustdeal}}
+      DB_USERNAME: ${DB_USERNAME:-${POSTGRES_USER:-trustdeal}}
+      DB_PASSWORD: ${DB_PASSWORD:-${POSTGRES_PASSWORD:-trustdeal}}
+      TRUSTDEAL_SECURITY_MODE: ${TRUSTDEAL_SECURITY_MODE:-none}
+      # OAuth2 JWT (quand TRUSTDEAL_SECURITY_MODE=oauth2)
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: ${JWT_ISSUER_URI:-}
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: ${JWT_JWK_SET_URI:-}
+      # Supabase (option HS256 legacy secret)
+      SUPABASE_JWT_SECRET: ${SUPABASE_JWT_SECRET:-}
+      # IA (optionnel) - NE PAS commiter la clé
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+    ports:
+      - "8080:8080"
+    # Pour le mode Postgres local, décommentez:
+    # depends_on:
+    #   db:
+    #     condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "4200:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  pgdata:

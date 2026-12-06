@@ -1,0 +1,4 @@
+external_id;ean;name;brand;category;description;price;shipping;currency;url;stock;merchant_name;merchant_domain;merchant_country
+sample-1;3700123456001;Tapis de yoga antidérapant;ZenMove;Sport;Tapis 6 mm, bonne adhérence.;24.90;3.90;EUR;https://zenmove.example/tapis-yoga;1;ZenMove;zenmove.example;FR
+sample-2;3700123456002;Haltères 10 kg;IronGym;Sport;Paire d'haltères en fonte.;49.00;0.00;EUR;https://irongym.example/halteres-10kg;1;IronGym;irongym.example;FR
+sample-3;3700123456003;Machine à café espresso;CafePro;Maison;Machine compacte 15 bars.;129.00;0.00;EUR;https://cafepro.example/espresso;1;CafePro;cafepro.example;FR

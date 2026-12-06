@@ -1,0 +1,174 @@
+package com.trustdeal.ingest;
+
+import com.trustdeal.domain.Merchant;
+import com.trustdeal.domain.Offer;
+import com.trustdeal.domain.PricePoint;
+import com.trustdeal.domain.Product;
+import com.trustdeal.repo.MerchantRepository;
+import com.trustdeal.repo.OfferRepository;
+import com.trustdeal.repo.PricePointRepository;
+import com.trustdeal.repo.ProductRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+
+/**
+ * Normalise, déduplique et persiste les offres brutes.
+ *
+ * Règles clés :
+ * - identité produit = GTIN/EAN ;
+ * - identité offre = (produit, domaine marchand) ;
+ * - un seul relevé de prix par (produit, marchand, jour) ;
+ * - une offre invalide est ignorée et comptée, jamais injectée en base.
+ */
+@Service
+public class OfferIngestionService {
+
+    private final ProductRepository productRepository;
+    private final MerchantRepository merchantRepository;
+    private final OfferRepository offerRepository;
+    private final PricePointRepository pricePointRepository;
+
+    public OfferIngestionService(ProductRepository productRepository,
+                                 MerchantRepository merchantRepository,
+                                 OfferRepository offerRepository,
+                                 PricePointRepository pricePointRepository) {
+        this.productRepository = productRepository;
+        this.merchantRepository = merchantRepository;
+        this.offerRepository = offerRepository;
+        this.pricePointRepository = pricePointRepository;
+    }
+
+    @Transactional
+    public IngestionStats ingest(List<RawOffer> rawOffers, String sourceId) {
+        int created = 0;
+        int updated = 0;
+        int skipped = 0;
+
+        for (RawOffer raw : rawOffers) {
+            if (!isValid(raw)) {
+                skipped++;
+                continue;
+            }
+
+            Product product = upsertProduct(raw);
+            Merchant merchant = upsertMerchant(raw.merchant(), sourceId);
+            boolean isNew = upsertOffer(raw, product, merchant);
+            recordPricePoint(raw, product, merchant);
+
+            if (isNew) {
+                created++;
+            } else {
+                updated++;
+            }
+        }
+
+        return new IngestionStats(rawOffers.size(), created, updated, skipped);
+    }
+
+    private boolean isValid(RawOffer raw) {
+        return raw != null
+                && hasText(raw.gtin())
+                && hasText(raw.title())
+                && raw.merchant() != null
+                && hasText(raw.merchant().domain())
+                && raw.price() != null
+                && raw.price().compareTo(BigDecimal.ZERO) > 0
+                && hasText(raw.url())
+                && (raw.url().startsWith("http://") || raw.url().startsWith("https://"));
+    }
+
+    private Product upsertProduct(RawOffer raw) {
+        String gtin = raw.gtin().trim();
+        return productRepository.findByGtin(gtin).orElseGet(() -> {
+            Product product = new Product();
+            product.setGtin(gtin);
+            product.setTitle(raw.title().trim());
+            product.setBrand(hasText(raw.brand()) ? raw.brand().trim() : "Inconnu");
+            product.setCategory(hasText(raw.category()) ? raw.category().trim() : "Divers");
+            product.setDescription(raw.description());
+            return productRepository.save(product);
+        });
+    }
+
+    private Merchant upsertMerchant(RawMerchant raw, String sourceId) {
+        String domain = normalizeDomain(raw.domain());
+        return merchantRepository.findByDomain(domain).orElseGet(() -> {
+            Merchant merchant = new Merchant();
+            merchant.setName(hasText(raw.name()) ? raw.name().trim() : domain);
+            merchant.setDomain(domain);
+            merchant.setLegalName(raw.legalName());
+            merchant.setSiren(raw.siren());
+            merchant.setCountry(hasText(raw.country()) ? raw.country().trim() : "FR");
+            merchant.setDomainCreatedAt(raw.domainCreatedAt());
+            merchant.setRating(raw.rating() == null ? 0.0 : raw.rating());
+            merchant.setReviewCount(raw.reviewCount() == null ? 0 : raw.reviewCount());
+            merchant.setAcceptsCard(Boolean.TRUE.equals(raw.acceptsCard()));
+            merchant.setAcceptsPaypal(Boolean.TRUE.equals(raw.acceptsPaypal()));
+            merchant.setWireOnly(Boolean.TRUE.equals(raw.wireOnly()));
+            merchant.setReturnDays(raw.returnDays() == null ? 0 : raw.returnDays());
+            merchant.setHasCgv(Boolean.TRUE.equals(raw.hasCgv()));
+            merchant.setHasContactPage(Boolean.TRUE.equals(raw.hasContactPage()));
+            merchant.setIncidents(raw.incidents() == null ? 0 : raw.incidents());
+            merchant.setDescription(
+                    "Vendeur découvert via la source " + sourceId + ". Données à vérifier.");
+            return merchantRepository.save(merchant);
+        });
+    }
+
+    private boolean upsertOffer(RawOffer raw, Product product, Merchant merchant) {
+        Optional<Offer> existing = offerRepository
+                .findFirstByProductIdAndMerchantId(product.getId(), merchant.getId());
+        boolean created = existing.isEmpty();
+
+        Offer offer = existing.orElseGet(Offer::new);
+        offer.setProduct(product);
+        offer.setMerchant(merchant);
+        offer.setPrice(raw.price().setScale(2, RoundingMode.HALF_UP));
+        offer.setShipping(raw.shipping() == null
+                ? BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP)
+                : raw.shipping().setScale(2, RoundingMode.HALF_UP));
+        offer.setCurrency(hasText(raw.currency()) ? raw.currency().trim().toUpperCase(Locale.ROOT) : "EUR");
+        offer.setUrl(raw.url().trim());
+        offer.setInStock(raw.inStock() == null || raw.inStock());
+        offer.setCouponCode(hasText(raw.couponCode()) ? raw.couponCode().trim() : null);
+        offer.setSeenAt(LocalDateTime.now());
+
+        offerRepository.save(offer);
+        return created;
+    }
+
+    private void recordPricePoint(RawOffer raw, Product product, Merchant merchant) {
+        LocalDate today = LocalDate.now();
+        PricePoint point = pricePointRepository
+                .findFirstByProductIdAndMerchantIdAndDate(product.getId(), merchant.getId(), today)
+                .orElseGet(PricePoint::new);
+
+        point.setProduct(product);
+        point.setMerchant(merchant);
+        point.setDate(today);
+        point.setPrice(raw.price().setScale(2, RoundingMode.HALF_UP));
+        pricePointRepository.save(point);
+    }
+
+    private String normalizeDomain(String value) {
+        String domain = value.trim().toLowerCase(Locale.ROOT);
+        domain = domain.replaceFirst("^https?://", "");
+        int slash = domain.indexOf('/');
+        if (slash >= 0) {
+            domain = domain.substring(0, slash);
+        }
+        return domain;
+    }
+
+    private boolean hasText(String value) {
+        return value != null && !value.isBlank();
+    }
+}

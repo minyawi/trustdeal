@@ -1,0 +1,272 @@
+import { CommonModule } from '@angular/common';
+import { Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { ApiService } from '../api.service';
+import { Deal } from '../models';
+
+@Component({
+  selector: 'app-deals',
+  standalone: true,
+  imports: [CommonModule, FormsModule, RouterLink],
+  template: `
+    <div class="container page">
+      <section class="hero">
+        <div>
+          <span class="eyebrow">Moteur de confiance explicable</span>
+          <h1>Les bons plans, <span>sans les pièges.</span></h1>
+          <p>
+            TrustDeal compare chaque offre au prix médian des 90 derniers jours, vérifie
+            l'identité et la réputation du vendeur, puis vous explique pourquoi une offre
+            est intéressante — ou suspecte.
+          </p>
+        </div>
+        <aside class="hero-side">
+          <div class="hero-stat">
+            <strong>{{ deals().length }}</strong>
+            <span>offres analysées</span>
+          </div>
+          <div class="hero-stat">
+            <strong>{{ safeCount() }}</strong>
+            <span>à confiance faible ou moyenne</span>
+          </div>
+          <div class="hero-stat">
+            <strong>{{ riskyCount() }}</strong>
+            <span>offres signalées à risque</span>
+          </div>
+        </aside>
+      </section>
+
+      <div class="card filters">
+        <div class="field" style="grid-column: span 2">
+          <label for="q">Recherche</label>
+          <input
+            id="q"
+            class="input"
+            placeholder="Casque, Sony, café, yoga…"
+            [ngModel]="q()"
+            (ngModelChange)="q.set($event)"
+            (keyup.enter)="load()"
+          />
+        </div>
+
+        <div class="field">
+          <label for="category">Catégorie</label>
+          <select
+            id="category"
+            class="select"
+            [ngModel]="category()"
+            (ngModelChange)="category.set($event)"
+          >
+            <option value="">Toutes</option>
+            @for (c of categories; track c) {
+              <option [value]="c">{{ c }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="maxPrice">Budget max (€)</label>
+          <input
+            id="maxPrice"
+            class="input"
+            type="number"
+            min="0"
+            placeholder="500"
+            [ngModel]="maxPrice()"
+            (ngModelChange)="maxPrice.set($event)"
+          />
+        </div>
+
+        <div class="field">
+          <label for="minTrust">Confiance min.</label>
+          <select
+            id="minTrust"
+            class="select"
+            [ngModel]="minTrust()"
+            (ngModelChange)="minTrust.set($event)"
+          >
+            <option value="">Toutes</option>
+            <option value="60">≥ 60 (moyenne)</option>
+            <option value="80">≥ 80 (faible risque)</option>
+          </select>
+        </div>
+
+        <button class="btn" type="button" (click)="load()" [disabled]="loading()">
+          {{ loading() ? 'Analyse…' : 'Filtrer' }}
+        </button>
+      </div>
+
+      <div class="section-head">
+        <div>
+          <h2>Classement des bons plans</h2>
+          <p>
+            Score = remise réelle + confiance vendeur + correspondance avec vos intérêts.
+            @if (sources().length > 0) {
+              · Sources actives : {{ sources().join(', ') }}
+            }
+          </p>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+          @if (syncMessage()) {
+            <span class="small muted">{{ syncMessage() }}</span>
+          }
+          <button class="btn btn-ghost" type="button" (click)="sync()" [disabled]="syncing()">
+            {{ syncing() ? 'Collecte…' : 'Synchroniser les flux' }}
+          </button>
+          <button class="btn btn-ghost" type="button" (click)="reset()">Réinitialiser</button>
+        </div>
+      </div>
+
+      @if (error()) {
+        <div class="empty">{{ error() }}</div>
+      } @else if (loading()) {
+        <div class="empty">Analyse des offres et vérification des vendeurs…</div>
+      } @else if (deals().length === 0) {
+        <div class="empty">Aucune offre ne correspond à ces filtres. Élargissez le budget ou la catégorie.</div>
+      } @else {
+        <div class="deals-grid">
+          @for (deal of deals(); track deal.offerId) {
+            <a class="deal-card" [class.risky]="deal.suspicious" [routerLink]="['/deals', deal.offerId]">
+              <div class="deal-top">
+                <div>
+                  <h3>{{ deal.title }}</h3>
+                  <div class="deal-meta">{{ deal.brand }} · {{ deal.merchantName }}</div>
+                </div>
+                <span class="badge" [class]="'badge ' + trustClass(deal.trustLevel)">
+                  Confiance {{ deal.trustLevel | lowercase }}
+                </span>
+              </div>
+
+              <div class="price-row">
+                <span class="price">{{ deal.price | number: '1.2-2' }} €</span>
+                @if (deal.discountPct > 0) {
+                  <span class="price-old">{{ deal.referencePrice | number: '1.2-2' }} €</span>
+                  <span class="chip">-{{ deal.discountPct | number: '1.0-1' }} %</span>
+                }
+              </div>
+              <div class="price-total">
+                Prix total {{ deal.totalPrice | number: '1.2-2' }} € (livraison incluse)
+                @if (deal.couponCode) {
+                  · code <strong>{{ deal.couponCode }}</strong>
+                }
+              </div>
+
+              <p class="deal-explanation">{{ deal.explanation }}</p>
+
+              @if (deal.flags.length > 0) {
+                <div class="flags">
+                  @for (flag of deal.flags.slice(0, 3); track flag) {
+                    <span class="flag">{{ flag }}</span>
+                  }
+                </div>
+              }
+
+              <div class="deal-footer">
+                <span class="score-ring">Score deal <b>{{ deal.dealScore | number: '1.0-1' }}</b>/100</span>
+                <span class="small muted">{{ deal.trustScore | number: '1.0-0' }}/100 vendeur</span>
+              </div>
+            </a>
+          }
+        </div>
+      }
+    </div>
+  `,
+})
+export class DealsComponent {
+  private readonly api = inject(ApiService);
+
+  readonly categories = ['High-Tech', 'Gaming', 'Maison', 'Livres', 'Sport'];
+
+  readonly deals = signal<Deal[]>([]);
+  readonly loading = signal(false);
+  readonly error = signal<string | null>(null);
+
+  readonly q = signal('');
+  readonly category = signal('');
+  readonly maxPrice = signal<number | null>(null);
+  readonly minTrust = signal<string>('');
+
+  readonly syncing = signal(false);
+  readonly syncMessage = signal<string | null>(null);
+  readonly sources = signal<string[]>([]);
+
+  readonly safeCount = computed(
+    () => this.deals().filter((d) => d.trustLevel !== 'ÉLEVÉ' && !d.suspicious).length,
+  );
+  readonly riskyCount = computed(() => this.deals().filter((d) => d.suspicious).length);
+
+  constructor() {
+    this.loadSources();
+    this.load();
+  }
+
+  loadSources(): void {
+    this.api.getIngestionSources().subscribe({
+      next: (sources) => this.sources.set(sources),
+      error: () => this.sources.set([]),
+    });
+  }
+
+  load(): void {
+    this.loading.set(true);
+    this.error.set(null);
+
+    this.api
+      .listDeals({
+        q: this.q().trim() || undefined,
+        category: this.category() || undefined,
+        maxPrice: this.maxPrice() != null && this.maxPrice()! > 0 ? this.maxPrice() : null,
+        minTrust: this.minTrust() ? Number(this.minTrust()) : null,
+      })
+      .subscribe({
+        next: (deals) => {
+          this.deals.set(deals);
+          this.loading.set(false);
+        },
+        error: () => {
+          this.error.set(
+            "Impossible de charger les offres. Vérifiez que l'API Spring Boot tourne sur le port 8080.",
+          );
+          this.loading.set(false);
+        },
+      });
+  }
+
+  reset(): void {
+    this.q.set('');
+    this.category.set('');
+    this.maxPrice.set(null);
+    this.minTrust.set('');
+    this.syncMessage.set(null);
+    this.load();
+  }
+
+  sync(): void {
+    this.syncing.set(true);
+    this.syncMessage.set(null);
+
+    this.api.runIngestion().subscribe({
+      next: (runs) => {
+        const run = runs[0];
+        this.syncMessage.set(
+          run
+            ? `Flux ${run.source} : ${run.itemsCreated} créée(s), ${run.itemsUpdated} mise(s) à jour, ${run.itemsSkipped} ignorée(s).`
+            : 'Aucune source configurée.',
+        );
+        this.syncing.set(false);
+        this.load();
+      },
+      error: () => {
+        this.syncing.set(false);
+        this.syncMessage.set('Collecte impossible : vérifiez que l’API tourne.');
+      },
+    });
+  }
+
+  trustClass(level: string): string {
+    if (level === 'FAIBLE') return 'good';
+    if (level === 'MOYEN') return 'warn';
+    return 'bad';
+  }
+}

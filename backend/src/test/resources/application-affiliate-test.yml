@@ -1,0 +1,30 @@
+trustdeal:
+  ingestion:
+    demo-feed-enabled: false
+  sources:
+    affiliate:
+      enabled: true
+      feeds:
+        - id: test-csv
+          format: CSV
+          location: classpath:feeds/affiliate-test.csv
+          charset: UTF-8
+          delimiter: ";"
+          has-header: true
+          currency: EUR
+          mapping:
+            externalId: external_id
+            gtin: ean
+            title: name
+            brand: brand
+            category: category
+            price: price
+            shipping: shipping
+            currency: currency
+            url: url
+            inStock: stock
+            merchantName: merchant_name
+            merchantDomain: merchant_domain
+            merchantCountry: merchant_country
+          merchant:
+            country: FR

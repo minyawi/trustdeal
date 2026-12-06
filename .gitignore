@@ -1,0 +1,23 @@
+# Java / Maven
+backend/target/
+*.class
+
+# Node / Angular
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS / logs
+.DS_Store
+*.log
+npm-debug.log*
+
+# Env
+.env
+.env.local
+.github/workflows/

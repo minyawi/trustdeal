@@ -1,0 +1,30 @@
+spring:
+  datasource:
+    # Supabase Postgres (direct ou pooler). Exemple:
+    # jdbc:postgresql://db.<project-ref>.supabase.co:5432/postgres?sslmode=require
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/postgres}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+  h2:
+    console:
+      enabled: false
+
+trustdeal:
+  security:
+    # none | oauth2
+    mode: ${TRUSTDEAL_SECURITY_MODE:oauth2}
+    # Option Supabase (HS256 legacy JWT secret). Laisser vide si vous utilisez JWKS.
+    jwt-secret: ${SUPABASE_JWT_SECRET:}
+
+  # Supabase Auth (OAuth2/JWT)
+  # Préférez JWKS (recommandé) :
+  # spring.security.oauth2.resourceserver.jwt.jwk-set-uri=https://<project-ref>.supabase.co/auth/v1/.well-known/jwks.json
+  # ou issuer-uri selon config projet.

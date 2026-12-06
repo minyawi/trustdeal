@@ -1,0 +1,101 @@
+{
+  "source": "demo-affiliate",
+  "offers": [
+    {
+      "externalId": "pixel-jbl-charge5",
+      "gtin": "6925281942526",
+      "title": "Enceinte Bluetooth JBL Charge 5",
+      "brand": "JBL",
+      "category": "High-Tech",
+      "description": "Enceinte portable étanche, 20 h d'autonomie, chargeur USB inclus.",
+      "merchant": {
+        "name": "PixelStore",
+        "domain": "pixelstore.example",
+        "legalName": "PixelStore SAS",
+        "siren": "91234567800012",
+        "country": "FR",
+        "domainCreatedAt": "2019-05-14",
+        "rating": 4.4,
+        "reviewCount": 620,
+        "acceptsCard": true,
+        "acceptsPaypal": true,
+        "wireOnly": false,
+        "returnDays": 30,
+        "hasCgv": true,
+        "hasContactPage": true,
+        "incidents": 0
+      },
+      "price": 119.90,
+      "shipping": 0.00,
+      "currency": "EUR",
+      "url": "https://pixelstore.example/jbl-charge-5",
+      "inStock": true,
+      "couponCode": "JBL10"
+    },
+    {
+      "externalId": "audioplus-sony-xm5",
+      "gtin": "4548736132657",
+      "title": "Casque Sony WH-1000XM5",
+      "brand": "Sony",
+      "category": "High-Tech",
+      "description": "Casque Bluetooth à réduction de bruit, autonomie 30 h.",
+      "merchant": {
+        "name": "AudioPlus",
+        "domain": "audioplus.example",
+        "legalName": "Audio Plus SARL",
+        "siren": "92345678900023",
+        "country": "FR",
+        "domainCreatedAt": "2017-11-02",
+        "rating": 4.5,
+        "reviewCount": 980,
+        "acceptsCard": true,
+        "acceptsPaypal": true,
+        "wireOnly": false,
+        "returnDays": 30,
+        "hasCgv": true,
+        "hasContactPage": true,
+        "incidents": 1
+      },
+      "price": 349.00,
+      "shipping": 4.90,
+      "currency": "EUR",
+      "url": "https://audioplus.example/sony-wh1000xm5",
+      "inStock": true,
+      "couponCode": null
+    },
+    {
+      "externalId": "technova-tv-lg-c4",
+      "gtin": "8806091234567",
+      "title": "TV OLED LG C4 55 pouces",
+      "brand": "LG",
+      "category": "High-Tech",
+      "description": "4K OLED, 120 Hz, HDMI 2.1, webOS.",
+      "merchant": {
+        "name": "TechNova",
+        "domain": "technova.example"
+      },
+      "price": 1149.00,
+      "shipping": 0.00,
+      "currency": "EUR",
+      "url": "https://technova.example/tv-lg-c4-55-promo",
+      "inStock": true,
+      "couponCode": "TV50"
+    },
+    {
+      "externalId": "broken-price",
+      "gtin": "0000000000099",
+      "title": "Offre invalide (prix à zéro)",
+      "brand": "Test",
+      "category": "High-Tech",
+      "merchant": {
+        "name": "BrokenShop",
+        "domain": "broken.example"
+      },
+      "price": 0.00,
+      "shipping": 0.00,
+      "currency": "EUR",
+      "url": "https://broken.example/offre",
+      "inStock": true
+    }
+  ]
+}

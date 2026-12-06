@@ -1,0 +1,118 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: trustdeal-api
+  datasource:
+    url: jdbc:h2:mem:trustdeal;DB_CLOSE_DELAY=-1;MODE=PostgreSQL
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: false
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+trustdeal:
+  ingestion:
+    # Collecte planifiée désactivée par défaut en démo (déclenchable via POST /api/ingestion/run).
+    scheduled-enabled: false
+    cron: "0 0 */6 * * *"
+    demo-feed-enabled: true
+    demo-feed: classpath:feeds/demo-affiliate.json
+  sources:
+    affiliate:
+      # Connecteur générique de flux affilié CSV/XML (Awin, Effiliation, Kwanko, CJ…).
+      # Désactivé par défaut. Activez-le quand vous avez un flux autorisé.
+      enabled: false
+      feeds:
+        # Exemple CSV (Awin, Effiliation, flux marchand…). Décommentez et adaptez.
+        # - id: awin-fr
+        #   format: CSV
+        #   location: https://productdata.awin.com/datafeed/download/apikey/VOTRE_CLE/fid/12345/language/fr/columns/...
+        #   charset: UTF-8
+        #   delimiter: ";"
+        #   has-header: true
+        #   currency: EUR
+        #   mapping:
+        #     externalId: aw_product_id
+        #     gtin: ean
+        #     title: product_name
+        #     brand: brand_name
+        #     category: merchant_category
+        #     description: description
+        #     price: search_price
+        #     shipping: delivery_cost
+        #     currency: currency
+        #     url: aw_deep_link
+        #     inStock: in_stock
+        #     couponCode: voucher_code
+        #     merchantName: merchant_name
+        #     merchantDomain: merchant_domain
+        #     merchantCountry: country
+        #   merchant:
+        #     country: FR
+        #
+        # Exemple XML. record-tag = nom de la balise d'une ligne.
+        # - id: partenaire-xml
+        #   format: XML
+        #   location: https://partenaire.example/feed.xml
+        #   record-tag: product
+        #   currency: EUR
+        #   mapping:
+        #     gtin: gtin
+        #     title: name
+        #     price: price
+        #     url: url
+        #     inStock: availability
+        #     merchantName: merchant/name
+        #     merchantDomain: merchant/domain
+    shopify:
+      # Connecteur gratuit, sans clé API. Activez-le et renseignez des boutiques.
+      enabled: false
+      currency: EUR
+      max-pages: 2
+      page-size: 250
+      stores:
+        # Ajoutez uniquement des boutiques dont vous avez vérifié les conditions d'utilisation.
+        # Les métadonnées vendeur sont optionnelles ; sans elles, la confiance reste faible.
+        # - domain: ma-boutique.myshopify.com
+        #   name: Ma Boutique
+        #   country: FR
+        #   legalName: Ma Boutique SAS
+        #   siren: "12345678900012"
+        #   domainCreatedAt: 2020-01-15
+        #   rating: 4.4
+        #   reviewCount: 320
+        #   acceptsCard: true
+        #   acceptsPaypal: true
+        #   returnDays: 30
+        #   hasCgv: true
+        #   hasContactPage: true
+        #   incidents: 0
+  ai:
+    # Laissez vide pour utiliser le moteur d'explication local (aucune clé requise).
+    api-key: ${OPENAI_API_KEY:}
+    base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
+    model: ${OPENAI_MODEL:gpt-4o-mini}
+    # Plafonds de coût : l'agent bascule en réponse locale gratuite si dépassés.
+    max-output-tokens: 300
+    daily-requests-per-user: 20
+    monthly-budget-usd: 5.0
+    # Prix indicatifs par million de tokens (à ajuster selon le modèle choisi).
+    input-price-per-million-usd: 0.15
+    output-price-per-million-usd: 0.60

@@ -1,0 +1,95 @@
+export interface TrustSignal {
+  label: string;
+  score: number;
+  weight: number;
+  detail: string;
+}
+
+export interface TrustScore {
+  score: number;
+  confidence: number;
+  level: 'FAIBLE' | 'MOYEN' | 'ÉLEVÉ';
+  signals: TrustSignal[];
+  flags: string[];
+  computedAt: string;
+}
+
+export interface Deal {
+  offerId: number;
+  title: string;
+  brand: string;
+  category: string;
+  merchantName: string;
+  merchantDomain: string;
+  price: number;
+  shipping: number;
+  totalPrice: number;
+  referencePrice: number;
+  discountPct: number;
+  trustScore: number;
+  trustLevel: 'FAIBLE' | 'MOYEN' | 'ÉLEVÉ';
+  dealScore: number;
+  explanation: string;
+  url: string;
+  couponCode: string | null;
+  suspicious: boolean;
+  flags: string[];
+}
+
+export interface PricePoint {
+  date: string;
+  price: number;
+}
+
+export interface DealDetail {
+  deal: Deal;
+  history: PricePoint[];
+  trust: TrustScore;
+}
+
+export interface MerchantTrust {
+  id: number;
+  name: string;
+  domain: string;
+  description: string;
+  trust: TrustScore;
+}
+
+export interface Interest {
+  id: number;
+  userId: string;
+  type: 'CATEGORY' | 'BRAND' | 'KEYWORD';
+  value: string;
+  maxPrice: number | null;
+  active: boolean;
+}
+
+export interface AlertItem {
+  id: number;
+  reason: string;
+  createdAt: string;
+  read: boolean;
+  productTitle: string;
+  merchantName: string;
+  price: number;
+  offerId: number;
+}
+
+export interface AgentResponse {
+  answer: string;
+  deals: Deal[];
+  steps: string[];
+}
+
+export interface IngestionRun {
+  id: number;
+  source: string;
+  startedAt: string;
+  finishedAt: string | null;
+  status: 'SUCCESS' | 'FAILED';
+  itemsRead: number;
+  itemsCreated: number;
+  itemsUpdated: number;
+  itemsSkipped: number;
+  message: string;
+}

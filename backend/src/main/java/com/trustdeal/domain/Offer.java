@@ -1,0 +1,34 @@
+package com.trustdeal.domain;
+
+import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+@Entity
+@Getter
+@Setter
+@NoArgsConstructor
+public class Offer {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
+    private Product product;
+
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
+    private Merchant merchant;
+
+    private BigDecimal price;
+    private BigDecimal shipping;
+    private String currency;
+    private String url;
+    private boolean inStock;
+    private String couponCode;
+    private LocalDateTime seenAt;
+}
