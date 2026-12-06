@@ -34,6 +34,8 @@ services:
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
       # Awin (optionnel) - NE PAS commiter les valeurs
+      TRUSTDEAL_SOURCES_AWIN_ENABLED: ${TRUSTDEAL_SOURCES_AWIN_ENABLED:-false}
+      TRUSTDEAL_INGESTION_DEMO_FEED_ENABLED: ${TRUSTDEAL_INGESTION_DEMO_FEED_ENABLED:-true}
       AWIN_PUBLISHER_ID: ${AWIN_PUBLISHER_ID:-}
       AWIN_API_TOKEN: ${AWIN_API_TOKEN:-}
     ports:
