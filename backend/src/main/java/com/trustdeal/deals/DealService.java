@@ -94,38 +94,45 @@ public class DealService {
 
     private DealDto toDeal(Offer offer, List<UserInterest> interests) {
         TrustScoreDto trust = trustEngine.compute(offer.getMerchant());
-        BigDecimal reference = referencePrice(offer.getProduct(), offer.getPrice());
+        BigDecimal price = offer.getPrice() == null ? BigDecimal.ZERO : offer.getPrice();
+        boolean voucherDeal = price.compareTo(BigDecimal.ZERO) <= 0 && offer.getCouponCode() != null;
+        BigDecimal reference = voucherDeal ? null : referencePrice(offer.getProduct(), price);
 
         double discountPct = 0;
-        if (reference != null && reference.compareTo(BigDecimal.ZERO) > 0) {
-            discountPct = reference.subtract(offer.getPrice())
+        if (!voucherDeal && reference != null && reference.compareTo(BigDecimal.ZERO) > 0 && price.compareTo(BigDecimal.ZERO) > 0) {
+            discountPct = reference.subtract(price)
                     .divide(reference, 4, RoundingMode.HALF_UP)
                     .doubleValue() * 100;
             discountPct = Math.max(0, Math.min(100, discountPct));
         }
 
         double interestMatch = interestMatch(offer.getProduct(), interests);
-        boolean suspicious = (trust.score() < 55 && discountPct > 35)
+        boolean suspicious = !voucherDeal && ((trust.score() < 55 && discountPct > 35)
                 || (offer.getMerchant().isWireOnly() && discountPct > 25)
-                || offer.getMerchant().isBlacklisted();
+                || offer.getMerchant().isBlacklisted());
 
-        double rawScore = 0.45 * Math.min(discountPct / 50.0, 1.0)
-                + 0.35 * (trust.score() / 100.0)
-                + 0.20 * interestMatch;
+        double rawScore = voucherDeal
+                ? (0.55 * (trust.score() / 100.0) + 0.45 * interestMatch)
+                : 0.45 * Math.min(discountPct / 50.0, 1.0)
+                  + 0.35 * (trust.score() / 100.0)
+                  + 0.20 * interestMatch;
         if (suspicious) {
             rawScore *= 0.30;
         }
         double dealScore = Math.round(Math.min(1.0, rawScore) * 1000) / 10.0;
 
         List<String> flags = new ArrayList<>(trust.flags());
-        if (discountPct > 60) {
+        if (!voucherDeal && discountPct > 60) {
             flags.add("Prix anormalement bas");
         }
         if (suspicious && !flags.contains("Offre à risque")) {
             flags.add("Offre à risque");
         }
+        if (voucherDeal) {
+            flags.add("Code promo (prix produit non fourni)");
+        }
 
-        BigDecimal totalPrice = offer.getPrice().add(
+        BigDecimal totalPrice = price.add(
                 offer.getShipping() == null ? BigDecimal.ZERO : offer.getShipping());
 
         String explanation = aiAdvisor.explain(

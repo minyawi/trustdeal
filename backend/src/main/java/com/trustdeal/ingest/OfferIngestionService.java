@@ -74,15 +74,17 @@ public class OfferIngestionService {
     }
 
     private boolean isValid(RawOffer raw) {
-        return raw != null
+        boolean hasBasic = raw != null
                 && hasText(raw.gtin())
                 && hasText(raw.title())
                 && raw.merchant() != null
                 && hasText(raw.merchant().domain())
-                && raw.price() != null
-                && raw.price().compareTo(BigDecimal.ZERO) > 0
                 && hasText(raw.url())
                 && (raw.url().startsWith("http://") || raw.url().startsWith("https://"));
+        if (!hasBasic) return false;
+        // Prix produit normal (>0) OU promo/voucher (prix absent/0 mais code promo présent)
+        if (raw.price() != null && raw.price().compareTo(BigDecimal.ZERO) > 0) return true;
+        return hasText(raw.couponCode()) || "promo".equalsIgnoreCase(raw.category());
     }
 
     private Product upsertProduct(RawOffer raw) {
@@ -131,7 +133,8 @@ public class OfferIngestionService {
         Offer offer = existing.orElseGet(Offer::new);
         offer.setProduct(product);
         offer.setMerchant(merchant);
-        offer.setPrice(raw.price().setScale(2, RoundingMode.HALF_UP));
+        BigDecimal safePrice = raw.price() == null ? BigDecimal.ZERO : raw.price();
+        offer.setPrice(safePrice.setScale(2, RoundingMode.HALF_UP));
         offer.setShipping(raw.shipping() == null
                 ? BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP)
                 : raw.shipping().setScale(2, RoundingMode.HALF_UP));
@@ -154,7 +157,8 @@ public class OfferIngestionService {
         point.setProduct(product);
         point.setMerchant(merchant);
         point.setDate(today);
-        point.setPrice(raw.price().setScale(2, RoundingMode.HALF_UP));
+        BigDecimal safePrice = raw.price() == null ? BigDecimal.ZERO : raw.price();
+        point.setPrice(safePrice.setScale(2, RoundingMode.HALF_UP));
         pricePointRepository.save(point);
     }
 
