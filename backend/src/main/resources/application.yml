@@ -35,6 +35,15 @@ trustdeal:
     demo-feed-enabled: true
     demo-feed: classpath:feeds/demo-affiliate.json
   sources:
+    awin:
+      # API Promotions Awin (vouchers/campagnes). Nécessite AWIN_PUBLISHER_ID + AWIN_API_TOKEN (env vars).
+      # Pour des deals PRODUITS avec prix/EAN, préfère le flux datafeed Awin via le connecteur affiliate CSV/XML.
+      enabled: false
+      publisher-id: ${AWIN_PUBLISHER_ID:}
+      api-token: ${AWIN_API_TOKEN:}
+      api-base-url: https://api.awin.com
+      membership: joined
+      status: active
     affiliate:
       # Connecteur générique de flux affilié CSV/XML (Awin, Effiliation, Kwanko, CJ…).
       # Désactivé par défaut. Activez-le quand vous avez un flux autorisé.
