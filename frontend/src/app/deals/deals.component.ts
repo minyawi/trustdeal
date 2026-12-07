@@ -108,12 +108,6 @@ import { Deal } from '../models';
           </p>
         </div>
         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
-          @if (syncMessage()) {
-            <span class="small muted">{{ syncMessage() }}</span>
-          }
-          <button class="btn btn-ghost" type="button" (click)="sync()" [disabled]="syncing()">
-            {{ syncing() ? 'Collecte…' : 'Synchroniser les flux' }}
-          </button>
           <button class="btn btn-ghost" type="button" (click)="reset()">Réinitialiser</button>
         </div>
       </div>
