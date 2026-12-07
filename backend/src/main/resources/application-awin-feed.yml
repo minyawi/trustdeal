@@ -26,7 +26,7 @@ trustdeal:
             brand: brand
             category: product_type
             description: description
-            price: sale_price
+            price: price
             shipping: shipping
             currency: currency
             url: aw_deep_link
