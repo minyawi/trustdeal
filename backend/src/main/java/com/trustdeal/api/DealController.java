@@ -6,7 +6,6 @@ import com.trustdeal.deals.DealService;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/deals")
@@ -19,11 +18,13 @@ public class DealController {
     }
 
     @GetMapping
-    public List<DealDto> list(@RequestParam(required = false) String category,
+    public PageResponse<DealDto> list(@RequestParam(required = false) String category,
                               @RequestParam(required = false) BigDecimal maxPrice,
                               @RequestParam(required = false) Double minTrust,
-                              @RequestParam(required = false) String q) {
-        return dealService.findDeals(category, maxPrice, minTrust, q);
+                              @RequestParam(required = false) String q,
+                              @RequestParam(defaultValue = "0") int page,
+                              @RequestParam(defaultValue = "20") int size) {
+        return dealService.findDeals(category, maxPrice, minTrust, q, page, size);
     }
 
     @GetMapping("/{id}")

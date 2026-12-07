@@ -93,3 +93,11 @@ export interface IngestionRun {
   itemsSkipped: number;
   message: string;
 }
+
+export interface PageResponse<T> {
+  items: T[];
+  page: number;
+  size: number;
+  total: number;
+  totalPages: number;
+}

@@ -1,6 +1,7 @@
 package com.trustdeal.deals;
 
 import com.trustdeal.ai.AiAdvisor;
+import com.trustdeal.api.PageResponse;
 import com.trustdeal.domain.Offer;
 import com.trustdeal.domain.PricePoint;
 import com.trustdeal.domain.Product;
@@ -42,10 +43,12 @@ public class DealService {
         this.aiAdvisor = aiAdvisor;
     }
 
-    public List<DealDto> findDeals(String category, BigDecimal maxPrice, Double minTrust, String q) {
+    public PageResponse<DealDto> findDeals(String category, BigDecimal maxPrice, Double minTrust, String q, int page, int size) {
         List<UserInterest> interests = interestRepository.findByUserIdAndActiveTrue("demo");
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(Math.max(1, size), 100);
 
-        return offerRepository.findAll().stream()
+        List<DealDto> all = offerRepository.findAll().stream()
                 .map(o -> toDeal(o, interests))
                 .filter(d -> {
                     if (category != null && !category.isBlank()
@@ -68,6 +71,12 @@ public class DealService {
                 })
                 .sorted(Comparator.comparingDouble(DealDto::dealScore).reversed())
                 .toList();
+
+        long total = all.size();
+        int from = Math.min(safePage * safeSize, all.size());
+        int to = Math.min(from + safeSize, all.size());
+        List<DealDto> items = all.subList(from, to);
+        return PageResponse.of(items, safePage, safeSize, total);
     }
 
     public DealDetailDto getDeal(Long offerId) {
@@ -89,7 +98,7 @@ public class DealService {
 
     public List<DealDto> recommend(String query, BigDecimal maxPrice) {
         String category = detectCategory(query);
-        return findDeals(category, maxPrice, 0.0, null);
+        return findDeals(category, maxPrice, 0.0, null, 0, 20).items();
     }
 
     private DealDto toDeal(Offer offer, List<UserInterest> interests) {

@@ -10,6 +10,7 @@ import {
   IngestionRun,
   Interest,
   MerchantTrust,
+  PageResponse,
 } from './models';
 import {
   MOCK_ALERTS,
@@ -27,6 +28,8 @@ export interface DealFilters {
   maxPrice?: number | null;
   minTrust?: number | null;
   q?: string;
+  page?: number;
+  size?: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -36,7 +39,9 @@ export class ApiService {
   private readonly useMocks = environment.useMocks;
   private interests = [...MOCK_INTERESTS];
 
-  listDeals(filters: DealFilters = {}): Observable<Deal[]> {
+  listDeals(filters: DealFilters = {}): Observable<PageResponse<Deal>> {
+    const page = filters.page ?? 0;
+    const size = filters.size ?? 20;
     if (this.useMocks) {
       let deals = [...MOCK_DEALS];
       if (filters.category) deals = deals.filter(d => d.category.toLowerCase() === filters.category!.toLowerCase());
@@ -46,14 +51,19 @@ export class ApiService {
         const q = filters.q.toLowerCase();
         deals = deals.filter(d => (d.title + ' ' + d.brand + ' ' + d.merchantName).toLowerCase().includes(q));
       }
-      return of(deals.sort((a, b) => b.dealScore - a.dealScore));
+      deals = deals.sort((a, b) => b.dealScore - a.dealScore);
+      const total = deals.length;
+      const from = Math.min(page * size, total);
+      const to = Math.min(from + size, total);
+      return of({ items: deals.slice(from, to), page, size, total, totalPages: Math.max(1, Math.ceil(total / size)) });
     }
     let params = new HttpParams();
     if (filters.category) params = params.set('category', filters.category);
     if (filters.maxPrice != null) params = params.set('maxPrice', filters.maxPrice);
     if (filters.minTrust != null) params = params.set('minTrust', filters.minTrust);
     if (filters.q) params = params.set('q', filters.q);
-    return this.http.get<Deal[]>(`${this.base}/deals`, { params });
+    params = params.set('page', page).set('size', size);
+    return this.http.get<PageResponse<Deal>>(`${this.base}/deals`, { params });
   }
 
   getDeal(id: number | string): Observable<DealDetail> {

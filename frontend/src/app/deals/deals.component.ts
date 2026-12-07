@@ -23,7 +23,7 @@ import { Deal } from '../models';
         </div>
         <aside class="hero-side">
           <div class="hero-stat">
-            <strong>{{ deals().length }}</strong>
+            <strong>{{ total() }}</strong>
             <span>offres analysées</span>
           </div>
           <div class="hero-stat">
@@ -92,7 +92,7 @@ import { Deal } from '../models';
           </select>
         </div>
 
-        <button class="btn" type="button" (click)="load()" [disabled]="loading()">
+        <button class="btn" type="button" (click)="load(0)" [disabled]="loading()">
           {{ loading() ? 'Analyse…' : 'Filtrer' }}
         </button>
       </div>
@@ -169,6 +169,14 @@ import { Deal } from '../models';
             </a>
           }
         </div>
+
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:20px; flex-wrap:wrap;">
+          <span class="small muted">Page {{ page() + 1 }} / {{ totalPages() }} · {{ total() }} offres</span>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-ghost" type="button" (click)="load(page() - 1)" [disabled]="loading() || page() === 0">Précédent</button>
+            <button class="btn btn-ghost" type="button" (click)="load(page() + 1)" [disabled]="loading() || page() + 1 >= totalPages()">Suivant</button>
+          </div>
+        </div>
       }
     </div>
   `,
@@ -191,6 +199,11 @@ export class DealsComponent {
   readonly syncMessage = signal<string | null>(null);
   readonly sources = signal<string[]>([]);
 
+  readonly page = signal(0);
+  readonly pageSize = 20;
+  readonly total = signal(0);
+  readonly totalPages = signal(1);
+
   readonly safeCount = computed(
     () => this.deals().filter((d) => d.trustLevel !== 'ÉLEVÉ' && !d.suspicious).length,
   );
@@ -208,9 +221,10 @@ export class DealsComponent {
     });
   }
 
-  load(): void {
+  load(page = 0): void {
     this.loading.set(true);
     this.error.set(null);
+    this.page.set(page);
 
     this.api
       .listDeals({
@@ -218,10 +232,15 @@ export class DealsComponent {
         category: this.category() || undefined,
         maxPrice: this.maxPrice() != null && this.maxPrice()! > 0 ? this.maxPrice() : null,
         minTrust: this.minTrust() ? Number(this.minTrust()) : null,
+        page,
+        size: this.pageSize,
       })
       .subscribe({
-        next: (deals) => {
-          this.deals.set(deals);
+        next: (res) => {
+          this.deals.set(res.items);
+          this.total.set(res.total);
+          this.totalPages.set(res.totalPages);
+          this.page.set(res.page);
           this.loading.set(false);
         },
         error: () => {
