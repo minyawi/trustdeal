@@ -11,6 +11,7 @@ import com.trustdeal.repo.PricePointRepository;
 import com.trustdeal.repo.UserInterestRepository;
 import com.trustdeal.trust.TrustEngine;
 import com.trustdeal.trust.TrustScoreDto;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -43,6 +44,7 @@ public class DealService {
         this.aiAdvisor = aiAdvisor;
     }
 
+    @Cacheable(cacheNames = "deals", key = "T(java.util.Objects).hash(#category, #maxPrice, #minTrust, #q, #page, #size)")
     public PageResponse<DealDto> findDeals(String category, BigDecimal maxPrice, Double minTrust, String q, int page, int size) {
         List<UserInterest> interests = interestRepository.findByUserIdAndActiveTrue("demo");
         int safePage = Math.max(0, page);
@@ -79,6 +81,7 @@ public class DealService {
         return PageResponse.of(items, safePage, safeSize, total);
     }
 
+    @Cacheable(cacheNames = "dealDetail", key = "#offerId")
     public DealDetailDto getDeal(Long offerId) {
         Offer offer = offerRepository.findById(offerId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Offre introuvable"));

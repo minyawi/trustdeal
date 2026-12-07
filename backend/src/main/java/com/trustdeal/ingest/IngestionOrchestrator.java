@@ -6,6 +6,7 @@ import com.trustdeal.repo.IngestionRunRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.CacheManager;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -27,6 +28,7 @@ public class IngestionOrchestrator {
     private final List<OfferConnector> connectors;
     private final OfferIngestionService ingestionService;
     private final IngestionRunRepository runRepository;
+    private final CacheManager cacheManager;
     private final AtomicBoolean running = new AtomicBoolean(false);
 
     @Value("${trustdeal.ingestion.scheduled-enabled:false}")
@@ -34,10 +36,12 @@ public class IngestionOrchestrator {
 
     public IngestionOrchestrator(List<OfferConnector> connectors,
                                  OfferIngestionService ingestionService,
-                                 IngestionRunRepository runRepository) {
+                                 IngestionRunRepository runRepository,
+                                 CacheManager cacheManager) {
         this.connectors = connectors;
         this.ingestionService = ingestionService;
         this.runRepository = runRepository;
+        this.cacheManager = cacheManager;
     }
 
     public List<IngestionRun> runAll() {
@@ -45,9 +49,20 @@ public class IngestionOrchestrator {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Une collecte est déjà en cours");
         }
         try {
-            return connectors.stream().map(this::runOne).toList();
+            List<IngestionRun> runs = connectors.stream().map(this::runOne).toList();
+            evictDealCaches();
+            return runs;
         } finally {
             running.set(false);
+        }
+    }
+
+    private void evictDealCaches() {
+        if (cacheManager.getCache("deals") != null) {
+            cacheManager.getCache("deals").clear();
+        }
+        if (cacheManager.getCache("dealDetail") != null) {
+            cacheManager.getCache("dealDetail").clear();
         }
     }
 
