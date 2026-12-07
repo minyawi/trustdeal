@@ -52,6 +52,14 @@ trustdeal:
       api-base-url: https://api.awin.com
       membership: joined
       status: active
+      feed-list:
+        # Découverte auto des flux produits via feedList Awin (URL contient une clé datafeed, garder en env).
+        enabled: ${AWIN_FEED_LIST_ENABLED:false}
+        url: ${AWIN_FEED_LIST_URL:}
+        max-feeds: ${AWIN_FEED_LIST_MAX_FEEDS:3}
+        languages: [fr]
+        membership-statuses: [active, joined]
+        min-products: 1
     affiliate:
       # Connecteur générique de flux affilié CSV/XML (Awin, Effiliation, Kwanko, CJ…).
       # Désactivé par défaut. Activez-le quand vous avez un flux autorisé.
