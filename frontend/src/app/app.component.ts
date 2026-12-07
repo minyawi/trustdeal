@@ -56,8 +56,7 @@ import { SupabaseService } from './supabase.service';
 
     <footer class="site-footer">
       <div class="container footer-inner">
-        <span>TrustDeal — démonstrateur MVP. Les scores de confiance sont explicables, jamais des garanties.</span>
-        <span>Spring Boot 3 + Angular 18 + moteur de confiance local</span>
+        <span>TrustDeal — Les bons plans, sans les pièges. Les scores de confiance sont explicables, jamais des garanties.</span>
       </div>
     </footer>
   `,
