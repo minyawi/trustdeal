@@ -41,10 +41,9 @@ services:
       AWIN_FEED_URL: ${AWIN_FEED_URL:-}
     ports:
       - "8080:8080"
-    # Pour le mode Postgres local, décommentez:
-    # depends_on:
-    #   db:
-    #     condition: service_healthy
+    depends_on:
+      db:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health"]
       interval: 10s

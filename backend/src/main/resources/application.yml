@@ -20,6 +20,8 @@ spring:
     console:
       enabled: true
       path: /h2-console
+  liquibase:
+    enabled: false
 
 management:
   endpoints:
