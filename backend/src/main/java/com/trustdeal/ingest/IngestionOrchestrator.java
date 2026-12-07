@@ -14,6 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -55,6 +56,26 @@ public class IngestionOrchestrator {
         } finally {
             running.set(false);
         }
+    }
+
+    public void runAllAsync() {
+        if (!running.compareAndSet(false, true)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Une collecte est déjà en cours");
+        }
+        CompletableFuture.runAsync(() -> {
+            try {
+                connectors.forEach(this::runOne);
+                evictDealCaches();
+            } catch (Exception e) {
+                log.warn("Collecte async échouée : {}", e.getMessage());
+            } finally {
+                running.set(false);
+            }
+        });
+    }
+
+    public boolean isRunning() {
+        return running.get();
     }
 
     private void evictDealCaches() {

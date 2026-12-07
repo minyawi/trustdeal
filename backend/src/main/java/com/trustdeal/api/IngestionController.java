@@ -3,6 +3,7 @@ package com.trustdeal.api;
 import com.trustdeal.domain.IngestionRun;
 import com.trustdeal.ingest.IngestionOrchestrator;
 import com.trustdeal.repo.IngestionRunRepository;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -23,10 +24,16 @@ public class IngestionController {
         this.runRepository = runRepository;
     }
 
-    /** Déclenche une collecte manuelle de toutes les sources. */
+    /** Déclenche une collecte manuelle en arrière-plan (non bloquant). */
     @PostMapping("/run")
-    public List<IngestionRun> run() {
-        return orchestrator.runAll();
+    public ResponseEntity<List<IngestionRun>> run() {
+        orchestrator.runAllAsync();
+        return ResponseEntity.accepted().body(runRepository.findTop20ByOrderByStartedAtDesc());
+    }
+
+    @GetMapping("/status")
+    public java.util.Map<String, Object> status() {
+        return java.util.Map.of("running", orchestrator.isRunning());
     }
 
     /** Historique des 20 dernières collectes. */

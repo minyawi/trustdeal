@@ -270,19 +270,19 @@ export class DealsComponent {
     this.syncMessage.set(null);
 
     this.api.runIngestion().subscribe({
-      next: (runs) => {
-        const run = runs[0];
-        this.syncMessage.set(
-          run
-            ? `Flux ${run.source} : ${run.itemsCreated} créée(s), ${run.itemsUpdated} mise(s) à jour, ${run.itemsSkipped} ignorée(s).`
-            : 'Aucune source configurée.',
-        );
+      next: () => {
+        this.syncMessage.set('Collecte lancée en arrière-plan. Rafraîchissement dans quelques secondes…');
         this.syncing.set(false);
-        this.load();
+        setTimeout(() => this.load(this.page()), 4000);
+        setTimeout(() => this.load(this.page()), 12000);
       },
-      error: () => {
+      error: (err) => {
         this.syncing.set(false);
-        this.syncMessage.set('Collecte impossible : vérifiez que l’API tourne.');
+        if (err?.status === 409) {
+          this.syncMessage.set('Une collecte est déjà en cours.');
+        } else {
+          this.syncMessage.set('Collecte impossible : vérifiez que l’API tourne.');
+        }
       },
     });
   }
