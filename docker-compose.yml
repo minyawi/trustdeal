@@ -38,6 +38,7 @@ services:
       TRUSTDEAL_INGESTION_DEMO_FEED_ENABLED: ${TRUSTDEAL_INGESTION_DEMO_FEED_ENABLED:-true}
       AWIN_PUBLISHER_ID: ${AWIN_PUBLISHER_ID:-}
       AWIN_API_TOKEN: ${AWIN_API_TOKEN:-}
+      AWIN_FEED_URL: ${AWIN_FEED_URL:-}
     ports:
       - "8080:8080"
     # Pour le mode Postgres local, décommentez:

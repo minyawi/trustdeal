@@ -1,0 +1,32 @@
+trustdeal:
+  ingestion:
+    demo-feed-enabled: false
+  sources:
+    awin:
+      enabled: true
+      publisher-id: ${AWIN_PUBLISHER_ID:}
+      api-token: ${AWIN_API_TOKEN:}
+      membership: joined
+      status: active
+    affiliate:
+      enabled: true
+      feeds:
+        - id: simbye-awin
+          format: CSV
+          location: ${AWIN_FEED_URL:}
+          delimiter: ","
+          has-header: true
+          currency: EUR
+          mapping:
+            gtin: ean
+            title: product_name
+            brand: brand_name
+            price: search_price
+            shipping: delivery_cost
+            url: aw_deep_link
+            inStock: in_stock
+            merchantName: merchant_name
+            merchantDomain: merchant_domain
+            category: merchant_category
+            description: description
+            currency: currency
