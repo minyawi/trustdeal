@@ -51,6 +51,7 @@ public class SecurityConfig {
         if ("oauth2".equalsIgnoreCase(mode)) {
             http.authorizeHttpRequests(auth -> auth
                     .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                    .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                     .requestMatchers("/h2-console/**").denyAll()
                     .requestMatchers("/api/**").authenticated()
                     .anyRequest().permitAll()

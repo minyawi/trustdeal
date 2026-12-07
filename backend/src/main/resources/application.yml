@@ -27,6 +27,12 @@ management:
       exposure:
         include: health,info,metrics
 
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
 trustdeal:
   ingestion:
     # Collecte planifiée désactivée par défaut en démo (déclenchable via POST /api/ingestion/run).
