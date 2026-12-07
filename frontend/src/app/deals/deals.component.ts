@@ -108,6 +108,9 @@ import { Deal } from '../models';
           </p>
         </div>
         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+          <button class="btn btn-ghost" type="button" (click)="load(page())" [disabled]="loading()">
+            {{ loading() ? 'Chargement…' : 'Rafraîchir' }}
+          </button>
           <button class="btn btn-ghost" type="button" (click)="reset()">Réinitialiser</button>
         </div>
       </div>
