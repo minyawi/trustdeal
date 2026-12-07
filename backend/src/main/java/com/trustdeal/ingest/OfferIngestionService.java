@@ -59,7 +59,7 @@ public class OfferIngestionService {
             }
 
             Product product = upsertProduct(raw);
-            Merchant merchant = upsertMerchant(raw.merchant(), sourceId);
+            Merchant merchant = upsertMerchant(raw.merchant(), raw.url(), sourceId);
             boolean isNew = upsertOffer(raw, product, merchant);
             recordPricePoint(raw, product, merchant);
 
@@ -74,17 +74,32 @@ public class OfferIngestionService {
     }
 
     private boolean isValid(RawOffer raw) {
-        boolean hasBasic = raw != null
-                && hasText(raw.gtin())
+        if (raw == null) return false;
+        String domain = raw.merchant() == null ? null : raw.merchant().domain();
+        if (!hasText(domain)) domain = domainFromUrl(raw.url());
+        boolean hasBasic = hasText(raw.gtin())
                 && hasText(raw.title())
-                && raw.merchant() != null
-                && hasText(raw.merchant().domain())
+                && hasText(domain)
                 && hasText(raw.url())
                 && (raw.url().startsWith("http://") || raw.url().startsWith("https://"));
         if (!hasBasic) return false;
         // Prix produit normal (>0) OU promo/voucher (prix absent/0 mais code promo présent)
         if (raw.price() != null && raw.price().compareTo(BigDecimal.ZERO) > 0) return true;
         return hasText(raw.couponCode()) || "promo".equalsIgnoreCase(raw.category());
+    }
+
+    private String domainFromUrl(String url) {
+        if (url == null || url.isBlank()) return null;
+        try {
+            java.net.URI uri = java.net.URI.create(url.trim());
+            String host = uri.getHost();
+            if (host == null) return null;
+            host = host.toLowerCase(java.util.Locale.ROOT);
+            if (host.startsWith("www.")) host = host.substring(4);
+            return host;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private Product upsertProduct(RawOffer raw) {
@@ -100,8 +115,12 @@ public class OfferIngestionService {
         });
     }
 
-    private Merchant upsertMerchant(RawMerchant raw, String sourceId) {
-        String domain = normalizeDomain(raw.domain());
+    private Merchant upsertMerchant(RawMerchant raw, String offerUrl, String sourceId) {
+        String rawDomain = (raw != null && hasText(raw.domain())) ? raw.domain() : domainFromUrl(offerUrl);
+        if (!hasText(rawDomain) && raw != null && hasText(raw.name())) {
+            rawDomain = raw.name().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "") + ".merchant";
+        }
+        String domain = normalizeDomain(rawDomain == null ? "unknown.example" : rawDomain);
         return merchantRepository.findByDomain(domain).orElseGet(() -> {
             Merchant merchant = new Merchant();
             merchant.setName(hasText(raw.name()) ? raw.name().trim() : domain);
