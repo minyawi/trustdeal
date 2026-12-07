@@ -18,15 +18,16 @@ trustdeal:
           has-header: true
           currency: EUR
           mapping:
-            gtin: ean
-            title: product_name
-            brand: brand_name
-            price: search_price
-            shipping: delivery_cost
-            url: aw_deep_link
-            inStock: in_stock
-            merchantName: merchant_name
-            merchantDomain: merchant_domain
-            category: merchant_category
+            externalId: id
+            gtin: gtin
+            title: title
+            brand: brand
+            category: product_type
             description: description
+            price: sale_price
+            shipping: shipping
             currency: currency
+            url: aw_deep_link
+            inStock: availability
+            merchantName: advertiser_name
+            merchantDomain: ""

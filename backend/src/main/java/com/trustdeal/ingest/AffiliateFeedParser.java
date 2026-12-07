@@ -257,7 +257,14 @@ public class AffiliateFeedParser {
 
     private RawOffer toOffer(Map<String, String> values, AffiliateFeedProperties.Feed feed) {
         String title = trimToNull(values.get("title"));
-        String gtin = firstNonBlank(values.get("gtin"), values.get("externalId"));
+        String gtin = firstNonBlank(values.get("gtin"), values.get("mpn"), values.get("upc"), values.get("isbn"), values.get("externalId"));
+
+        BigDecimal price = parseMoney(values.get("price"));
+        if (price == null) price = parseMoney(values.get("sale_price"));
+        BigDecimal shipping = parseMoney(values.get("shipping"));
+        String url = firstNonBlank(values.get("url"), values.get("link"), values.get("aw_deep_link"));
+        Boolean inStock = parseBoolean(values.get("inStock"));
+        if (inStock == null) inStock = parseAvailability(values.get("inStock"));
 
         return new RawOffer(
                 trimToNull(values.get("externalId")),
@@ -267,13 +274,21 @@ public class AffiliateFeedParser {
                 mapCategory(values.get("category"), title),
                 stripHtml(values.get("description")),
                 toMerchant(values, feed.getMerchant()),
-                parseMoney(values.get("price")),
-                parseMoney(values.get("shipping")),
+                price,
+                shipping,
                 firstNonBlank(values.get("currency"), feed.getCurrency()),
-                trimToNull(values.get("url")),
-                parseBoolean(values.get("inStock")),
+                url,
+                inStock,
                 trimToNull(values.get("couponCode"))
         );
+    }
+
+    private Boolean parseAvailability(String value) {
+        if (value == null) return null;
+        String v = value.trim().toLowerCase(java.util.Locale.ROOT);
+        if (v.equals("in stock") || v.equals("in_stock") || v.equals("available")) return true;
+        if (v.equals("out of stock") || v.equals("out_of_stock") || v.equals("preorder")) return false;
+        return null;
     }
 
     private RawMerchant toMerchant(Map<String, String> values,
@@ -346,13 +361,13 @@ public class AffiliateFeedParser {
         if (value == null || value.isBlank()) {
             return null;
         }
-        String normalized = value.trim().toLowerCase(Locale.ROOT);
+        String normalized = value.trim().toLowerCase(Locale.ROOT).replace('_', ' ');
         if (Set.of("true", "1", "yes", "oui", "y", "o", "in stock", "en stock",
                 "disponible", "available").contains(normalized)) {
             return true;
         }
         if (Set.of("false", "0", "no", "non", "n", "out of stock", "rupture",
-                "indisponible", "unavailable").contains(normalized)) {
+                "indisponible", "unavailable", "preorder", "backorder").contains(normalized)) {
             return false;
         }
         return null;
