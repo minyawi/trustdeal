@@ -552,3 +552,25 @@ Relancer la collecte ne crée aucun doublon et ne duplique pas le relevé du jou
 | 5 | Backfill d'historique de prix |
 | 6 | Signal communautaire (RSS) avec vérification à la source |
 | 7 | Ingestion temps réel par webhooks marchands |
+
+## 2.2 Awin — feedList (découverte automatique des flux)
+
+Awin fournit un fichier CSV listant tous les flux produits accessibles au publisher :
+
+```text
+https://ui.awin.com/productdata-darwin-download/publisher/{publisherId}/{datafeedsApiKey}/1/feedList
+```
+
+- `{publisherId}` = votre Publisher ID.
+- `{datafeedsApiKey}` = clé datafeed (différente de la clé API Publisher).
+- Ne jamais committer cette URL/clé (elle contient un secret). La stocker en variable d'env.
+
+Colonnes utiles : `Advertiser Name`, `Membership Status`, `Feed ID`, `Language`, `Primary Region`, `Last Imported`, `No of products`, `URL`.
+
+Usage recommandé :
+1. Télécharger le `feedList`.
+2. Filtrer `Membership Status=active/joined`, langue/région cible (ex. `fr`/`FR`), feeds récemment importés.
+3. Prendre les URLs de flux sélectionnés (format CSV/gzip) et les configurer comme sources `affiliate`.
+4. Lancer l’ingestion en arrière-plan (job) ; l’UI lit uniquement la base.
+
+À implémenter ensuite dans TrustDeal : connecteur `feedList` qui découvre les flux automatiquement (avec filtres + limite max de flux pour éviter les imports massifs).
