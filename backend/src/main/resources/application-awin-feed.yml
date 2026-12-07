@@ -1,4 +1,6 @@
 trustdeal:
+  seed:
+    enabled: false
   ingestion:
     demo-feed-enabled: false
   sources:

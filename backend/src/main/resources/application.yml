@@ -34,6 +34,8 @@ springdoc:
     path: /swagger-ui.html
 
 trustdeal:
+  seed:
+    enabled: true
   ingestion:
     # Collecte planifiée désactivée par défaut en démo (déclenchable via POST /api/ingestion/run).
     scheduled-enabled: false
