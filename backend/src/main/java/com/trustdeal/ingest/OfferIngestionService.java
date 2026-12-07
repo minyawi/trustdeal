@@ -121,23 +121,24 @@ public class OfferIngestionService {
             rawDomain = raw.name().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "") + ".merchant";
         }
         String domain = normalizeDomain(rawDomain == null ? "unknown.example" : rawDomain);
+        String merchantName = (raw != null && hasText(raw.name())) ? raw.name().trim() : domain;
         return merchantRepository.findByDomain(domain).orElseGet(() -> {
             Merchant merchant = new Merchant();
-            merchant.setName(hasText(raw.name()) ? raw.name().trim() : domain);
+            merchant.setName(merchantName);
             merchant.setDomain(domain);
-            merchant.setLegalName(raw.legalName());
-            merchant.setSiren(raw.siren());
-            merchant.setCountry(hasText(raw.country()) ? raw.country().trim() : "FR");
-            merchant.setDomainCreatedAt(raw.domainCreatedAt());
-            merchant.setRating(raw.rating() == null ? 0.0 : raw.rating());
-            merchant.setReviewCount(raw.reviewCount() == null ? 0 : raw.reviewCount());
-            merchant.setAcceptsCard(Boolean.TRUE.equals(raw.acceptsCard()));
-            merchant.setAcceptsPaypal(Boolean.TRUE.equals(raw.acceptsPaypal()));
-            merchant.setWireOnly(Boolean.TRUE.equals(raw.wireOnly()));
-            merchant.setReturnDays(raw.returnDays() == null ? 0 : raw.returnDays());
-            merchant.setHasCgv(Boolean.TRUE.equals(raw.hasCgv()));
-            merchant.setHasContactPage(Boolean.TRUE.equals(raw.hasContactPage()));
-            merchant.setIncidents(raw.incidents() == null ? 0 : raw.incidents());
+            merchant.setLegalName(raw == null ? null : raw.legalName());
+            merchant.setSiren(raw == null ? null : raw.siren());
+            merchant.setCountry((raw != null && hasText(raw.country())) ? raw.country().trim() : "FR");
+            merchant.setDomainCreatedAt(raw == null ? null : raw.domainCreatedAt());
+            merchant.setRating((raw == null || raw.rating() == null) ? 0.0 : raw.rating());
+            merchant.setReviewCount((raw == null || raw.reviewCount() == null) ? 0 : raw.reviewCount());
+            merchant.setAcceptsCard(raw != null && Boolean.TRUE.equals(raw.acceptsCard()));
+            merchant.setAcceptsPaypal(raw != null && Boolean.TRUE.equals(raw.acceptsPaypal()));
+            merchant.setWireOnly(raw != null && Boolean.TRUE.equals(raw.wireOnly()));
+            merchant.setReturnDays((raw == null || raw.returnDays() == null) ? 0 : raw.returnDays());
+            merchant.setHasCgv(raw != null && Boolean.TRUE.equals(raw.hasCgv()));
+            merchant.setHasContactPage(raw != null && Boolean.TRUE.equals(raw.hasContactPage()));
+            merchant.setIncidents((raw == null || raw.incidents() == null) ? 0 : raw.incidents());
             merchant.setDescription(
                     "Vendeur découvert via la source " + sourceId + ". Données à vérifier.");
             return merchantRepository.save(merchant);
