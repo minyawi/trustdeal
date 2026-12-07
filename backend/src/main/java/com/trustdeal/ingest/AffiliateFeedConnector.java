@@ -9,12 +9,14 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.zip.GZIPInputStream;
 
 /**
  * Connecteur générique de flux affilié CSV/XML.
@@ -103,15 +105,32 @@ public class AffiliateFeedConnector implements OfferConnector {
             if (bytes == null || bytes.length == 0) {
                 throw new IllegalStateException("Réponse vide");
             }
-            return new String(bytes, charset);
+            return decode(bytes, charset, location);
         }
 
         Resource resource = resourceLoader.getResource(location);
         try (InputStream input = resource.getInputStream()) {
-            return new String(input.readAllBytes(), charset);
+            byte[] bytes = input.readAllBytes();
+            return decode(bytes, charset, location);
         } catch (IOException e) {
             throw new IllegalStateException("Ressource illisible : " + location, e);
         }
+    }
+
+    private String decode(byte[] bytes, Charset charset, String location) {
+        byte[] content = bytes;
+        if (isGzip(bytes) || location.toLowerCase().endsWith(".gz")) {
+            try (GZIPInputStream gzip = new GZIPInputStream(new ByteArrayInputStream(bytes))) {
+                content = gzip.readAllBytes();
+            } catch (IOException e) {
+                throw new IllegalStateException("Flux gzip illisible : " + location, e);
+            }
+        }
+        return new String(content, charset);
+    }
+
+    private boolean isGzip(byte[] bytes) {
+        return bytes != null && bytes.length >= 2 && bytes[0] == (byte) 0x1f && bytes[1] == (byte) 0x8b;
     }
 
     private Charset charset(AffiliateFeedProperties.Feed feed) {
