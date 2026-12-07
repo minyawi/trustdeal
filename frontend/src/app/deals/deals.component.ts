@@ -236,11 +236,15 @@ export class DealsComponent {
         size: this.pageSize,
       })
       .subscribe({
-        next: (res) => {
-          this.deals.set(res.items);
-          this.total.set(res.total);
-          this.totalPages.set(res.totalPages);
-          this.page.set(res.page);
+        next: (res: any) => {
+          const items = Array.isArray(res) ? res : (res.items ?? []);
+          const total = Array.isArray(res) ? res.length : (res.total ?? items.length);
+          const totalPages = Array.isArray(res) ? 1 : (res.totalPages ?? 1);
+          const page = Array.isArray(res) ? 0 : (res.page ?? 0);
+          this.deals.set(items);
+          this.total.set(total);
+          this.totalPages.set(totalPages);
+          this.page.set(page);
           this.loading.set(false);
         },
         error: () => {
