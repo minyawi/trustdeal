@@ -54,7 +54,7 @@ public class AwinFeedListConnector implements OfferConnector {
         List<RawOffer> all = new ArrayList<>();
         for (AwinFeedListEntry entry : selected) {
             try {
-                String content = download(entry.url());
+                String content = normalizeContent(download(entry.url()));
                 AffiliateFeedProperties.Feed feed = defaultFeed(entry, content);
                 List<RawOffer> offers = parser.parse(content, feed);
                 log.info("Awin feed {} ({}) : {} offre(s)", entry.feedId(), safe(entry.advertiserName()), offers.size());
@@ -129,6 +129,16 @@ public class AwinFeedListConnector implements OfferConnector {
                 Map.entry("merchantDomain", ""),
                 Map.entry("imageUrl", "merchant_image_url")
         );
+    }
+
+    private String normalizeContent(String content) {
+        if (content == null) return "";
+        String firstLine = content.lines().findFirst().orElse("");
+        // Certains flux Awin arrivent avec le séparateur URL-encodé (%2C) au lieu de virgules.
+        if (firstLine.contains("%2C") && !firstLine.contains(",")) {
+            return content.replace("%2C", ",");
+        }
+        return content;
     }
 
     private String download(String url) {
