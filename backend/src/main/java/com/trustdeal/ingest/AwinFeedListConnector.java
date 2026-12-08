@@ -60,7 +60,9 @@ public class AwinFeedListConnector implements OfferConnector {
                 log.info("Awin feed {} ({}) : {} offre(s)", entry.feedId(), safe(entry.advertiserName()), offers.size());
                 if (offers.isEmpty()) {
                     String header = content.lines().findFirst().orElse("");
+                    long lines = content.lines().count();
                     log.info("Awin feed {} header: {}", entry.feedId(), header.substring(0, Math.min(300, header.length())));
+                    log.info("Awin feed {} debug: lines={} delimiter='{}' format={}", entry.feedId(), lines, feed.getDelimiter(), feed.getFormat());
                 }
                 all.addAll(offers);
             } catch (Exception e) {
