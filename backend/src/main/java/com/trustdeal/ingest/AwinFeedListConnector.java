@@ -46,6 +46,10 @@ public class AwinFeedListConnector implements OfferConnector {
         List<AwinFeedListEntry> entries = client.fetch(properties.getUrl());
         List<AwinFeedListEntry> selected = client.select(entries, properties);
         log.info("Awin feedList: {} flux trouvés, {} sélectionnés (maxFeeds={})", entries.size(), selected.size(), properties.getMaxFeeds());
+        if (selected.isEmpty() && !entries.isEmpty()) {
+            entries.stream().limit(3).forEach(e -> log.info("FeedList sample: advertiser={} region={} membership={} lang={} products={} feedId={}",
+                    e.advertiserName(), e.primaryRegion(), e.membershipStatus(), e.language(), e.productCount(), e.feedId()));
+        }
 
         List<RawOffer> all = new ArrayList<>();
         for (AwinFeedListEntry entry : selected) {

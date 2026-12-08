@@ -68,11 +68,25 @@ public class AwinFeedListClient {
 
         return entries.stream()
                 .filter(e -> e.productCount() >= props.getMinProducts())
-                .filter(e -> langs.isEmpty() || langs.contains(lower(e.language())) || "all".equals(lower(e.language())))
+                .filter(e -> matchesLanguage(e.language(), langs))
                 .filter(e -> regions.isEmpty() || regions.contains(upper(e.primaryRegion())))
                 .filter(e -> memberships.isEmpty() || memberships.contains(lower(e.membershipStatus())))
                 .limit(Math.max(0, props.getMaxFeeds()))
                 .toList();
+    }
+
+    private boolean matchesLanguage(String value, Set<String> allowed) {
+        if (allowed.isEmpty()) return true;
+        String v = lower(value);
+        if (v.isEmpty() || "all".equals(v)) return true;
+        if (allowed.contains(v)) return true;
+        // accept code/name variants (fr/french, en/english...)
+        for (String a : allowed) {
+            if (v.startsWith(a) || a.startsWith(v)) return true;
+            if (("fr".equals(a) || "french".equals(a)) && (v.equals("fr") || v.equals("french") || v.equals("français") || v.equals("francais"))) return true;
+            if (("en".equals(a) || "english".equals(a)) && (v.equals("en") || v.equals("english"))) return true;
+        }
+        return false;
     }
 
     private List<String[]> parseCsv(String content, char delimiter) {
