@@ -58,6 +58,10 @@ public class AwinFeedListConnector implements OfferConnector {
                 AffiliateFeedProperties.Feed feed = defaultFeed(entry, content);
                 List<RawOffer> offers = parser.parse(content, feed);
                 log.info("Awin feed {} ({}) : {} offre(s)", entry.feedId(), safe(entry.advertiserName()), offers.size());
+                if (offers.isEmpty()) {
+                    String header = content.lines().findFirst().orElse("");
+                    log.info("Awin feed {} header: {}", entry.feedId(), header.substring(0, Math.min(300, header.length())));
+                }
                 all.addAll(offers);
             } catch (Exception e) {
                 // Ne pas logger l'URL (contient la clé).
