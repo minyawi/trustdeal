@@ -118,7 +118,8 @@ public class AwinFeedListConnector implements OfferConnector {
                 Map.entry("url", "aw_deep_link"),
                 Map.entry("inStock", "in_stock"),
                 Map.entry("merchantName", "merchant_name"),
-                Map.entry("merchantDomain", "")
+                Map.entry("merchantDomain", ""),
+                Map.entry("imageUrl", "merchant_image_url")
         );
     }
 

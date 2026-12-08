@@ -136,6 +136,7 @@ public class AwinPromotionConnector implements OfferConnector {
         );
 
         String category = "Divers";
+        String imageUrl = null; // Promotions API ne fournit pas d'image produit; enrichissement possible via OG/logo.
         return new RawOffer(
                 promotionId == null ? null : "awin-promo-" + promotionId,
                 gtin,
@@ -149,7 +150,8 @@ public class AwinPromotionConnector implements OfferConnector {
                 "EUR",
                 url,
                 "active".equalsIgnoreCase(text(promo, "status")) ? true : null,
-                voucherCode
+                voucherCode,
+                imageUrl
         );
     }
 

@@ -22,6 +22,8 @@ public record DealDto(
         String url,
         String couponCode,
         boolean suspicious,
-        List<String> flags
+        List<String> flags,
+        String imageUrl,
+        boolean featured
 ) {
 }

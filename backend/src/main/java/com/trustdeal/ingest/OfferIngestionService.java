@@ -162,6 +162,12 @@ public class OfferIngestionService {
         offer.setUrl(raw.url().trim());
         offer.setInStock(raw.inStock() == null || raw.inStock());
         offer.setCouponCode(hasText(raw.couponCode()) ? raw.couponCode().trim() : null);
+        if (hasText(raw.imageUrl())) {
+            offer.setImageUrl(raw.imageUrl().trim());
+        }
+        if (!created && offer.getImageUrl() == null && hasText(raw.imageUrl())) {
+            offer.setImageUrl(raw.imageUrl().trim());
+        }
         offer.setSeenAt(LocalDateTime.now());
 
         offerRepository.save(offer);

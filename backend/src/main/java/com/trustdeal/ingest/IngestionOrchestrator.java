@@ -1,5 +1,6 @@
 package com.trustdeal.ingest;
 
+import com.trustdeal.deals.DealCurationService;
 import com.trustdeal.domain.IngestionRun;
 import com.trustdeal.domain.IngestionStatus;
 import com.trustdeal.repo.IngestionRunRepository;
@@ -30,6 +31,7 @@ public class IngestionOrchestrator {
     private final OfferIngestionService ingestionService;
     private final IngestionRunRepository runRepository;
     private final CacheManager cacheManager;
+    private final DealCurationService curationService;
     private final AtomicBoolean running = new AtomicBoolean(false);
 
     @Value("${trustdeal.ingestion.scheduled-enabled:false}")
@@ -38,11 +40,13 @@ public class IngestionOrchestrator {
     public IngestionOrchestrator(List<OfferConnector> connectors,
                                  OfferIngestionService ingestionService,
                                  IngestionRunRepository runRepository,
-                                 CacheManager cacheManager) {
+                                 CacheManager cacheManager,
+                                 DealCurationService curationService) {
         this.connectors = connectors;
         this.ingestionService = ingestionService;
         this.runRepository = runRepository;
         this.cacheManager = cacheManager;
+        this.curationService = curationService;
     }
 
     public List<IngestionRun> runAll() {
@@ -51,6 +55,7 @@ public class IngestionOrchestrator {
         }
         try {
             List<IngestionRun> runs = connectors.stream().map(this::runOne).toList();
+            curationService.curate();
             evictDealCaches();
             return runs;
         } finally {
@@ -65,6 +70,7 @@ public class IngestionOrchestrator {
         CompletableFuture.runAsync(() -> {
             try {
                 connectors.forEach(this::runOne);
+                curationService.curate();
                 evictDealCaches();
             } catch (Exception e) {
                 log.warn("Collecte async échouée : {}", e.getMessage());

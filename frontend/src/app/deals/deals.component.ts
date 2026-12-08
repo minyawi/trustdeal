@@ -125,6 +125,27 @@ import { Deal } from '../models';
         <div class="deals-grid">
           @for (deal of deals(); track deal.offerId) {
             <a class="deal-card" [class.risky]="deal.suspicious" [routerLink]="['/deals', deal.offerId]">
+              <div class="deal-media" [style.background]="'linear-gradient(135deg,#eef2ff,#f8fafc)'"
+                   style="border-radius:12px; overflow:hidden; margin-bottom:12px; aspect-ratio: 16/9; display:flex; align-items:center; justify-content:center;">
+                @if (deal.imageUrl) {
+                  <img [src]="deal.imageUrl" [alt]="deal.title" loading="lazy"
+                       (error)="$any($event.target).style.display='none'; $any($event.target).nextElementSibling.style.display='flex'"
+                       style="width:100%; height:100%; object-fit:cover; display:block;" />
+                  <div style="display:none; width:100%; height:100%; align-items:center; justify-content:center; padding:16px; text-align:center;">
+                    <div>
+                      <div style="font-weight:700; font-size:18px;">{{ deal.merchantName }}</div>
+                      <div class="small muted">{{ deal.category || 'Bon plan' }}</div>
+                    </div>
+                  </div>
+                } @else {
+                  <div style="display:flex; width:100%; height:100%; align-items:center; justify-content:center; padding:16px; text-align:center;">
+                    <div>
+                      <div style="font-weight:700; font-size:18px;">{{ deal.merchantName }}</div>
+                      <div class="small muted">{{ deal.category || 'Bon plan' }}</div>
+                    </div>
+                  </div>
+                }
+              </div>
               <div class="deal-top">
                 <div>
                   <h3>{{ deal.title }}</h3>

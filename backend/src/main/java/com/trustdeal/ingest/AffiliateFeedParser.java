@@ -38,7 +38,8 @@ public class AffiliateFeedParser {
             "merchantCountry", "merchantDomainCreatedAt", "merchantRating",
             "merchantReviewCount", "merchantAcceptsCard", "merchantAcceptsPaypal",
             "merchantWireOnly", "merchantReturnDays", "merchantHasCgv",
-            "merchantHasContactPage", "merchantIncidents"
+            "merchantHasContactPage", "merchantIncidents",
+            "imageUrl"
     );
 
     private static final Set<String> CATEGORIES = Set.of(
@@ -263,6 +264,7 @@ public class AffiliateFeedParser {
         if (price == null) price = parseMoney(values.get("sale_price"));
         BigDecimal shipping = parseMoney(values.get("shipping"));
         String url = firstNonBlank(values.get("url"), values.get("link"), values.get("aw_deep_link"));
+        String imageUrl = firstNonBlank(values.get("imageUrl"), values.get("merchant_image_url"), values.get("large_image"), values.get("image_link"), values.get("aw_image_url"), values.get("thumbnail"));
         Boolean inStock = parseBoolean(values.get("inStock"));
         if (inStock == null) inStock = parseAvailability(values.get("inStock"));
 
@@ -279,7 +281,8 @@ public class AffiliateFeedParser {
                 firstNonBlank(values.get("currency"), feed.getCurrency()),
                 url,
                 inStock,
-                trimToNull(values.get("couponCode"))
+                trimToNull(values.get("couponCode")),
+                imageUrl
         );
     }
 

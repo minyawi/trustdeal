@@ -33,3 +33,4 @@ trustdeal:
             inStock: availability
             merchantName: advertiser_name
             merchantDomain: ""
+            imageUrl: image_link

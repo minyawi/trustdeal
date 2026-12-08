@@ -18,6 +18,7 @@ public record RawOffer(
         String currency,
         String url,
         Boolean inStock,
-        String couponCode
+        String couponCode,
+        String imageUrl
 ) {
 }

@@ -22,9 +22,12 @@ public class DealController {
                               @RequestParam(required = false) BigDecimal maxPrice,
                               @RequestParam(required = false) Double minTrust,
                               @RequestParam(required = false) String q,
+                              @RequestParam(required = false) Boolean featured,
                               @RequestParam(defaultValue = "0") int page,
                               @RequestParam(defaultValue = "20") int size) {
-        return dealService.findDeals(category, maxPrice, minTrust, q, page, size);
+        // Par défaut: afficher uniquement les deals sélectionnés (featured)
+        Boolean featuredOnly = (featured == null) ? Boolean.TRUE : featured;
+        return dealService.findDeals(category, maxPrice, minTrust, q, featuredOnly, page, size);
     }
 
     @GetMapping("/{id}")

@@ -30,5 +30,7 @@ public class Offer {
     private String url;
     private boolean inStock;
     private String couponCode;
+    private String imageUrl;
+    private boolean featured = true;
     private LocalDateTime seenAt;
 }

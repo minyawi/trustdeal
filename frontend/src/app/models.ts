@@ -34,6 +34,8 @@ export interface Deal {
   couponCode: string | null;
   suspicious: boolean;
   flags: string[];
+  imageUrl?: string | null;
+  featured?: boolean;
 }
 
 export interface PricePoint {

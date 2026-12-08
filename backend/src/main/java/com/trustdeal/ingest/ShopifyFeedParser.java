@@ -115,6 +115,7 @@ public class ShopifyFeedParser {
                 currency,
                 url,
                 variant.available(),
+                null,
                 null
         );
     }

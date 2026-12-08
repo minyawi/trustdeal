@@ -44,13 +44,14 @@ public class DealService {
         this.aiAdvisor = aiAdvisor;
     }
 
-    @Cacheable(cacheNames = "deals", key = "T(java.util.Objects).hash(#category, #maxPrice, #minTrust, #q, #page, #size)")
-    public PageResponse<DealDto> findDeals(String category, BigDecimal maxPrice, Double minTrust, String q, int page, int size) {
+    @Cacheable(cacheNames = "deals", key = "T(java.util.Objects).hash(#category, #maxPrice, #minTrust, #q, #featuredOnly, #page, #size)")
+    public PageResponse<DealDto> findDeals(String category, BigDecimal maxPrice, Double minTrust, String q, Boolean featuredOnly, int page, int size) {
         List<UserInterest> interests = interestRepository.findByUserIdAndActiveTrue("demo");
         int safePage = Math.max(0, page);
         int safeSize = Math.min(Math.max(1, size), 100);
 
         List<DealDto> all = offerRepository.findAll().stream()
+                .filter(o -> featuredOnly == null || !featuredOnly || o.isFeatured())
                 .map(o -> toDeal(o, interests))
                 .filter(d -> {
                     if (category != null && !category.isBlank()
@@ -101,7 +102,7 @@ public class DealService {
 
     public List<DealDto> recommend(String query, BigDecimal maxPrice) {
         String category = detectCategory(query);
-        return findDeals(category, maxPrice, 0.0, null, 0, 20).items();
+        return findDeals(category, maxPrice, 0.0, null, false, 0, 20).items();
     }
 
     private DealDto toDeal(Offer offer, List<UserInterest> interests) {
@@ -178,7 +179,9 @@ public class DealService {
                 offer.getUrl(),
                 offer.getCouponCode(),
                 suspicious,
-                flags
+                flags,
+                offer.getImageUrl(),
+                offer.isFeatured()
         );
     }
 
