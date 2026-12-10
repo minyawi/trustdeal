@@ -206,7 +206,8 @@ public class DealService {
                 suspicious,
                 flags,
                 offer.getImageUrl(),
-                offer.isFeatured()
+                offer.isFeatured(),
+                offer.getHotLevel()
         );
     }
 

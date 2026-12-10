@@ -5,3 +5,5 @@ databaseChangeLog:
       file: db/changelog/002-offer-image-featured.sql
   - include:
       file: db/changelog/003-offer-list-price-merchant-verified.sql
+  - include:
+      file: db/changelog/004-offer-hot-level.sql

@@ -20,6 +20,13 @@ public record RawOffer(
         String url,
         Boolean inStock,
         String couponCode,
-        String imageUrl
+        String imageUrl,
+        String hotLevel
 ) {
+    public RawOffer(String externalId, String gtin, String title, String brand, String category, String description,
+                    RawMerchant merchant, BigDecimal price, BigDecimal listPrice, BigDecimal shipping,
+                    String currency, String url, Boolean inStock, String couponCode, String imageUrl) {
+        this(externalId, gtin, title, brand, category, description, merchant, price, listPrice, shipping,
+                currency, url, inStock, couponCode, imageUrl, null);
+    }
 }

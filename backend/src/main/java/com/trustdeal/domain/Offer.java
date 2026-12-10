@@ -34,5 +34,7 @@ public class Offer {
     private String couponCode;
     private String imageUrl;
     private boolean featured = true;
+    /** Niveau HOT détecté (HOT, SUPER_HOT) ou null. */
+    private String hotLevel;
     private LocalDateTime seenAt;
 }

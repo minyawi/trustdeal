@@ -226,6 +226,9 @@ public class OfferIngestionService {
             if (hasText(raw.imageUrl())) {
                 offer.setImageUrl(raw.imageUrl().trim());
             }
+            if (hasText(raw.hotLevel())) {
+                offer.setHotLevel(raw.hotLevel().trim().toUpperCase(Locale.ROOT));
+            }
             offer.setSeenAt(LocalDateTime.now());
 
             if (pricePointKeys.add(key)) {

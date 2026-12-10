@@ -142,6 +142,9 @@ public class GoogleDealsConnector implements OfferConnector {
         body.put("gl", properties.getCountry());
         body.put("hl", properties.getLocale());
         body.put("num", properties.getMaxResultsPerQuery());
+        if (properties.getTbs() != null && !properties.getTbs().isBlank()) {
+            body.put("tbs", properties.getTbs());
+        }
 
         String response = restClient.post()
                 .uri("https://google.serper.dev/search")
@@ -155,15 +158,18 @@ public class GoogleDealsConnector implements OfferConnector {
 
     private List<String> searchSerpApi(String query) throws Exception {
         String location = "fr".equalsIgnoreCase(properties.getCountry()) ? "France" : properties.getCountry();
-        String url = "https://serpapi.com/search.json?engine=google&q="
-                + URLEncoder.encode(query, StandardCharsets.UTF_8)
-                + "&location=" + enc(location)
-                + "&google_domain=google." + enc(properties.getCountry().toLowerCase(Locale.ROOT))
-                + "&gl=" + enc(properties.getCountry())
-                + "&hl=" + enc(properties.getLocale())
-                + "&num=" + properties.getMaxResultsPerQuery()
-                + "&api_key=" + enc(properties.getApiKey());
-        String response = restClient.get().uri(url).retrieve().body(String.class);
+        StringBuilder url = new StringBuilder("https://serpapi.com/search.json?engine=google&q=")
+                .append(URLEncoder.encode(query, StandardCharsets.UTF_8))
+                .append("&location=").append(enc(location))
+                .append("&google_domain=google.").append(enc(properties.getCountry().toLowerCase(Locale.ROOT)))
+                .append("&gl=").append(enc(properties.getCountry()))
+                .append("&hl=").append(enc(properties.getLocale()))
+                .append("&num=").append(properties.getMaxResultsPerQuery());
+        if (properties.getTbs() != null && !properties.getTbs().isBlank()) {
+            url.append("&tbs=").append(enc(properties.getTbs()));
+        }
+        url.append("&api_key=").append(enc(properties.getApiKey()));
+        String response = restClient.get().uri(url.toString()).retrieve().body(String.class);
         JsonNode root = mapper.readTree(response);
         // SerpApi renvoie organic_results ; certains plans/outils peuvent renvoyer organic.
         List<String> links = extractLinks(root, "organic_results");
@@ -232,13 +238,22 @@ public class GoogleDealsConnector implements OfferConnector {
         title = clean(title);
         if (title == null || title.length() < 5) return null;
 
+        // Déduit un prix barré depuis le texte si JSON-LD ne l'a pas donné.
+        if (listPrice == null) {
+            listPrice = extractListPriceFromText(safeSnippet(html), price);
+        }
+        if (listPrice != null && price != null && listPrice.compareTo(price) <= 0) {
+            listPrice = null;
+        }
+
         // Heuristique HOT : il faut au moins un signal promo/prix.
         boolean hasPromoSignal = coupon != null || listPrice != null || PERCENT.matcher(title + " " + safeSnippet(html)).find();
         if (price == null && !hasPromoSignal) return null;
 
         String externalId = Integer.toHexString(url.hashCode());
-        String category = "Divers";
-        String description = "Deal détecté via recherche Google (" + domain + ").";
+        String category = classifyCategory((title == null ? "" : title) + " " + (brand == null ? "" : brand) + " " + domain);
+        String hotLevel = classifyHotLevel(price, listPrice, title);
+        String description = "Deal détecté via recherche Google (" + domain + ")" + (hotLevel == null ? "." : " [" + hotLevel + "].");
 
         RawMerchant merchant = new RawMerchant(
                 merchantName, domain, null, null, "FR", null,
@@ -260,7 +275,8 @@ public class GoogleDealsConnector implements OfferConnector {
                 url,
                 null,
                 coupon,
-                image
+                image,
+                hotLevel
         );
     }
 
@@ -438,5 +454,63 @@ public class GoogleDealsConnector implements OfferConnector {
         } catch (Exception ignored) {
             return null;
         }
+    }
+
+    private String classifyCategory(String text) {
+        String t = text == null ? "" : text.toLowerCase(Locale.ROOT);
+        if (containsAny(t, "smartphone", "iphone", "samsung", "ecouteur", "écouteur", "casque", "pc", "ordinateur", "tv", "ecran", "écran", "tablette", "montre connect", "console", "gpu", "ssd")) return "High-Tech";
+        if (containsAny(t, "aspirateur", "robot", "cafe", "café", "cafetiere", "cafetière", "airfryer", "cuisine", "meuble", "matelas", "lampe", "electromenager", "électroménager", "lave-vaisselle", "frigo")) return "Maison";
+        if (containsAny(t, "basket", "sneaker", "nike", "adidas", "manteau", "veste", "pantalon", "sac", "chaussure", "vetement", "vêtement", "robe", "jean")) return "Mode";
+        if (containsAny(t, "esim", "e-sim", "valise", "bagage", "sac a dos voyage", "adaptateur", "hotel", "hôtel", "vol")) return "Voyage";
+        return "Divers";
+    }
+
+    private String classifyHotLevel(BigDecimal price, BigDecimal listPrice, String title) {
+        BigDecimal discountPct = discountPct(price, listPrice);
+        if (discountPct == null) {
+            discountPct = discountPctFromText(title);
+        }
+        if (discountPct == null) return null;
+        if (discountPct.compareTo(new BigDecimal("40")) >= 0) return "SUPER_HOT";
+        if (discountPct.compareTo(new BigDecimal("20")) >= 0) return "HOT";
+        return null;
+    }
+
+    private BigDecimal discountPct(BigDecimal price, BigDecimal listPrice) {
+        if (price == null || listPrice == null) return null;
+        if (price.compareTo(BigDecimal.ZERO) <= 0 || listPrice.compareTo(price) <= 0) return null;
+        return listPrice.subtract(price)
+                .multiply(new BigDecimal("100"))
+                .divide(listPrice, 2, java.math.RoundingMode.HALF_UP);
+    }
+
+    private BigDecimal discountPctFromText(String text) {
+        if (text == null) return null;
+        Matcher m = Pattern.compile("(-|−)\\s*(\\d{1,2})\\s*%").matcher(text);
+        if (m.find()) {
+            try {
+                return new BigDecimal(m.group(2));
+            } catch (Exception ignored) {}
+        }
+        return null;
+    }
+
+    private BigDecimal extractListPriceFromText(String text, BigDecimal currentPrice) {
+        if (text == null || currentPrice == null || currentPrice.compareTo(BigDecimal.ZERO) <= 0) return null;
+        // Heuristique simple: chercher "prix barré/avant/prix conseillé X €"
+        Matcher m = Pattern.compile("(?:prix barr[eé]|prix conseill[eé]|avant|était|etait)\\D{0,30}(\\d{1,4}(?:[.,]\\d{2})?)\\s*€", Pattern.CASE_INSENSITIVE)
+                .matcher(text);
+        if (m.find()) {
+            BigDecimal lp = parseMoney(m.group(1));
+            if (lp != null && lp.compareTo(currentPrice) > 0) return lp;
+        }
+        return null;
+    }
+
+    private boolean containsAny(String haystack, String... needles) {
+        for (String n : needles) {
+            if (haystack.contains(n)) return true;
+        }
+        return false;
     }
 }

@@ -28,6 +28,7 @@ public record DealDto(
         boolean suspicious,
         List<String> flags,
         String imageUrl,
-        boolean featured
+        boolean featured,
+        String hotLevel
 ) {
 }
