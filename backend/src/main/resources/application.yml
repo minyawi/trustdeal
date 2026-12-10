@@ -46,8 +46,8 @@ trustdeal:
     demo-feed: classpath:feeds/demo-affiliate.json
   sources:
     google:
-      # Recherche automatique de deals HOT via Google (SERP API). Sans dépendance Awin.
-      # Nécessite SERPER_API_KEY ou SERPAPI_API_KEY.
+      # Recherche automatique de deals HOT via Google (SERP API).
+      # Nécessite SERPAPI_API_KEY.
       enabled: ${GOOGLE_DEALS_ENABLED:false}
       provider: ${GOOGLE_DEALS_PROVIDER:serpapi}   # serper | serpapi
       engine: ${GOOGLE_DEALS_ENGINE:google_shopping} # google_shopping (produits prix) | google (pages web)
@@ -60,6 +60,14 @@ trustdeal:
       tbs: ${GOOGLE_DEALS_TBS:qdr:w}
       queries:
         - "smartphone promotion"
+    amazon:
+      # Deals Amazon via SerpApi (engine=amazon). 1 requête = 1 appel.
+      enabled: ${AMAZON_DEALS_ENABLED:false}
+      api-key: ${SERPAPI_API_KEY:${GOOGLE_DEALS_API_KEY:}}
+      domain: ${AMAZON_DEALS_DOMAIN:amazon.fr}
+      max-results-per-query: ${AMAZON_DEALS_MAX_RESULTS:10}
+      queries:
+        - "smartphone promo"
   ai:
     # Laissez vide pour utiliser le moteur d'explication local (aucune clé requise).
     api-key: ${OPENAI_API_KEY:}
