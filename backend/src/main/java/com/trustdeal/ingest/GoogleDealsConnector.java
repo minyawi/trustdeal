@@ -250,11 +250,12 @@ public class GoogleDealsConnector implements OfferConnector {
 
         String source = firstNonBlank(text(item, "source"), domainOf(hostOf(link)));
         String domain = domainOf(hostOf(link));
-        if (domain == null || domain.endsWith("google.fr") || domain.endsWith("google.com")) {
+        if (domain == null || domain.isBlank() || "unknown".equals(domain)
+                || domain.endsWith("google.fr") || domain.endsWith("google.com")) {
             // Lien Google Shopping : pas de domaine marchand fiable, on garde le nom source.
             domain = slugDomain(source);
         }
-        if (source == null) source = domain;
+        if (source == null || source.isBlank()) source = domain;
         String image = text(item, "thumbnail");
         String rating = text(item, "rating");
         String reviews = text(item, "reviews");
