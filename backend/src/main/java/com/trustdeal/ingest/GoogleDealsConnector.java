@@ -90,9 +90,37 @@ public class GoogleDealsConnector implements OfferConnector {
         if (apiKey == null || apiKey.isBlank()) {
             throw new IllegalStateException("trustdeal.sources.google.api-key manquant (SERPER_API_KEY / SERPAPI_API_KEY)");
         }
-        // injecte la clé résolue pour les appels search
         properties.setApiKey(apiKey);
 
+        String engine = properties.getEngine() == null ? "google_shopping" : properties.getEngine().trim().toLowerCase(Locale.ROOT);
+        if ("google_shopping".equals(engine)) {
+            return fetchShoppingDeals();
+        }
+        return fetchWebDeals();
+    }
+
+    private List<RawOffer> fetchShoppingDeals() {
+        List<RawOffer> offers = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
+        for (String query : properties.getQueries()) {
+            if (query == null || query.isBlank()) continue;
+            try {
+                List<RawOffer> found = searchSerpApiShopping(query.trim());
+                for (RawOffer o : found) {
+                    String key = (o.url() == null ? "" : o.url()) + "|" + o.title();
+                    if (seen.add(key)) offers.add(o);
+                }
+                log.info("Google Shopping '{}': {} offre(s)", query, found.size());
+            } catch (Exception e) {
+                log.warn("Recherche Google Shopping échouée pour '{}': {}", query, e.toString());
+            }
+            if (offers.size() >= properties.getMaxPages()) break;
+        }
+        log.info("Google Shopping: {} offre(s) total", offers.size());
+        return offers;
+    }
+
+    private List<RawOffer> fetchWebDeals() {
         Set<String> urls = collectResultUrls();
         log.info("Google deals: {} URL(s) candidates après recherche", urls.size());
 
@@ -176,6 +204,103 @@ public class GoogleDealsConnector implements OfferConnector {
         List<String> links = extractLinks(root, "organic_results");
         if (links.isEmpty()) links = extractLinks(root, "organic");
         return links;
+    }
+
+    private List<RawOffer> searchSerpApiShopping(String query) throws Exception {
+        String location = "fr".equalsIgnoreCase(properties.getCountry()) ? "France" : properties.getCountry();
+        StringBuilder url = new StringBuilder("https://serpapi.com/search.json?engine=google_shopping&q=")
+                .append(URLEncoder.encode(query, StandardCharsets.UTF_8))
+                .append("&location=").append(enc(location))
+                .append("&google_domain=google.").append(enc(properties.getCountry().toLowerCase(Locale.ROOT)))
+                .append("&gl=").append(enc(properties.getCountry()))
+                .append("&hl=").append(enc(properties.getLocale()))
+                .append("&num=").append(properties.getMaxResultsPerQuery())
+                .append("&api_key=").append(enc(properties.getApiKey()));
+        String response = restClient.get().uri(URI.create(url.toString())).retrieve().body(String.class);
+        JsonNode root = mapper.readTree(response);
+
+        List<RawOffer> offers = new ArrayList<>();
+        JsonNode arr = root.path("shopping_results");
+        if (!arr.isArray()) return offers;
+        for (JsonNode item : arr) {
+            RawOffer offer = shoppingItemToOffer(item, query);
+            if (offer != null) offers.add(offer);
+        }
+        return offers;
+    }
+
+    private RawOffer shoppingItemToOffer(JsonNode item, String query) {
+        String title = text(item, "title");
+        if (title == null || title.isBlank()) return null;
+
+        String link = firstNonBlank(text(item, "product_link"), text(item, "link"));
+        if (link == null || link.isBlank()) return null;
+
+        BigDecimal price = firstNonNull(
+                toBigDecimal(item.get("extracted_price")),
+                parseMoney(text(item, "price")));
+        BigDecimal oldPrice = firstNonNull(
+                toBigDecimal(item.get("extracted_old_price")),
+                parseMoney(text(item, "old_price")));
+        if (oldPrice != null && price != null && oldPrice.compareTo(price) <= 0) {
+            oldPrice = null;
+        }
+        if (price == null || price.compareTo(BigDecimal.ZERO) <= 0) return null;
+
+        String source = firstNonBlank(text(item, "source"), domainOf(hostOf(link)));
+        String domain = domainOf(hostOf(link));
+        if (source == null) source = domain;
+        String image = text(item, "thumbnail");
+        String rating = text(item, "rating");
+        String reviews = text(item, "reviews");
+        String delivery = text(item, "delivery");
+
+        StringBuilder desc = new StringBuilder();
+        desc.append("Offre Google Shopping");
+        if (source != null) desc.append(" — ").append(source);
+        if (delivery != null && !delivery.isBlank()) desc.append(" • ").append(delivery);
+        if (rating != null && !rating.isBlank()) desc.append(" • Note ").append(rating).append("/5");
+        if (reviews != null && !reviews.isBlank()) desc.append(" (").append(reviews).append(" avis)");
+        desc.append(".");
+
+        String category = classifyCategory(title + " " + query + " " + source);
+        String hotLevel = classifyHotLevel(price, oldPrice, title);
+        if (hotLevel == null && oldPrice != null) hotLevel = "HOT";
+
+        String externalId = "gs-" + Integer.toHexString((link + "|" + title).hashCode());
+        RawMerchant merchant = new RawMerchant(
+                source, domain, null, null, "FR", null,
+                null, null, null, null, null, null, null, null, null
+        );
+
+        return new RawOffer(
+                externalId,
+                "google-shopping-" + Integer.toHexString(title.toLowerCase(Locale.ROOT).hashCode()),
+                truncate(clean(title), 255),
+                null,
+                category,
+                truncate(desc.toString(), 1000),
+                merchant,
+                price,
+                oldPrice,
+                BigDecimal.ZERO,
+                "EUR",
+                link,
+                null,
+                null,
+                image,
+                hotLevel
+        );
+    }
+
+    private String hostOf(String url) {
+        try { return URI.create(url).getHost(); } catch (Exception e) { return null; }
+    }
+
+    private BigDecimal toBigDecimal(JsonNode node) {
+        if (node == null || node.isNull() || node.isMissingNode()) return null;
+        if (node.isNumber()) return node.decimalValue();
+        return parseMoney(node.asText());
     }
 
     private List<String> extractLinks(JsonNode root, String field) {

@@ -10,12 +10,19 @@ public class GoogleDealsProperties {
 
     private boolean enabled = false;
     /** serper ou serpapi */
-    private String provider = "serper";
+    private String provider = "serpapi";
+    /** google (résultats web) ou google_shopping (fiches produit structurées). */
+    private String engine = "google_shopping";
     /** Clé API SERP (depuis variable d'environnement). */
     private String apiKey;
-    /** Requêtes Google à lancer. */
+    /** Requêtes à lancer. */
     private List<String> queries = new ArrayList<>(List.of(
-            "(smartphone OR ecouteurs OR \"aspirateur robot\" OR \"machine cafe\" OR baskets OR manteau OR \"valise cabine\" OR esim) (\"vente flash\" OR \"déstockage\" OR \"prix en baisse\" OR \"-25%\" OR \"-30%\" OR \"-40%\" OR \"-50%\") \"€\" (\"ajouter au panier\" OR \"en stock\") -intitle:\"code promo\" -intitle:\"coupon\" -intitle:\"comparateur\" -site:dealabs.com -site:ma-reduc.com -site:radins.com -site:poulpeo.com -site:igraal.com -site:idealo.fr -site:ledenicheur.fr -site:trustdeals.fr"
+            "smartphone promotion",
+            "ecouteurs bluetooth promo",
+            "aspirateur robot promo",
+            "machine a cafe promotion",
+            "baskets promo",
+            "valise cabine promotion"
     ));
     private int maxResultsPerQuery = 20;
     private int maxPages = 30;
@@ -42,4 +49,6 @@ public class GoogleDealsProperties {
     public void setLocale(String locale) { this.locale = locale; }
     public String getTbs() { return tbs; }
     public void setTbs(String tbs) { this.tbs = tbs; }
+    public String getEngine() { return engine; }
+    public void setEngine(String engine) { this.engine = engine; }
 }
