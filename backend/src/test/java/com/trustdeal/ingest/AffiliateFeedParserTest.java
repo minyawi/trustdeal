@@ -168,4 +168,34 @@ class AffiliateFeedParserTest {
         assertThat(rows.get(1).get(0)).isEqualTo("ligne 1\nligne 2");
         assertThat(rows.get(1).get(1)).isEqualTo("il a dit \"oui\"");
     }
+
+    @Test
+    void shouldFallbackToExternalIdWhenGtinIsPlaceholder() {
+        AffiliateFeedProperties.Feed feed = new AffiliateFeedProperties.Feed();
+        feed.setFormat(AffiliateFeedProperties.Format.CSV);
+        feed.setDelimiter(';');
+        feed.setCurrency("EUR");
+        feed.setMapping(Map.ofEntries(
+                Map.entry("externalId", "aw_product_id"),
+                Map.entry("gtin", "ean"),
+                Map.entry("title", "product_name"),
+                Map.entry("price", "search_price"),
+                Map.entry("url", "aw_deep_link"),
+                Map.entry("merchantDomain", "merchant_domain")
+        ));
+
+        String csv = """
+                aw_product_id;ean;product_name;search_price;aw_deep_link;merchant_domain
+                111;XXXXXXXXXXXXX;Pneu A;65,03;https://shop.example/a;shop.example
+                222;0000000000000;Pneu B;70,00;https://shop.example/b;shop.example
+                333;3700000000011;Pneu C;80,00;https://shop.example/c;shop.example
+                """;
+
+        List<RawOffer> offers = parser.parse(csv, feed);
+
+        assertThat(offers).hasSize(3);
+        assertThat(offers.get(0).gtin()).isEqualTo("111");
+        assertThat(offers.get(1).gtin()).isEqualTo("222");
+        assertThat(offers.get(2).gtin()).isEqualTo("3700000000011");
+    }
 }

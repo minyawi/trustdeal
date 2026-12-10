@@ -201,6 +201,9 @@ public class OfferIngestionService {
                 offer = new Offer();
                 offer.setProduct(product);
                 offer.setMerchant(merchant);
+                // Une nouvelle offre n'est pas mise en avant avant la curation :
+                // évite d'exposer un flot d'offres pendant l'ingestion.
+                offer.setFeatured(false);
                 offers.put(key, offer);
                 entityManager.persist(offer);
                 created++;

@@ -258,7 +258,14 @@ public class AffiliateFeedParser {
 
     private RawOffer toOffer(Map<String, String> values, AffiliateFeedProperties.Feed feed) {
         String title = trimToNull(values.get("title"));
-        String gtin = firstNonBlank(values.get("gtin"), values.get("mpn"), values.get("upc"), values.get("isbn"), values.get("externalId"));
+        String declaredGtin = firstNonBlank(values.get("gtin"), values.get("mpn"),
+                values.get("upc"), values.get("isbn"));
+        // Certains flux utilisent des EAN factices (XXXXXXXXXXXXX, 0000000000000…).
+        // Les garder comme identité fusionne des produits différents : on retombe
+        // alors sur l'identifiant unique du flux (aw_product_id / id).
+        String gtin = isUsableGtin(declaredGtin)
+                ? declaredGtin
+                : firstNonBlank(values.get("externalId"), declaredGtin);
 
         BigDecimal regularPrice = parseMoney(values.get("price"));
         BigDecimal salePrice = parseMoney(values.get("salePrice"));
@@ -314,6 +321,31 @@ public class AffiliateFeedParser {
                 .compile("\\b([A-Z]{3})\\b")
                 .matcher(value.trim());
         return matcher.find() ? matcher.group(1) : null;
+    }
+
+    /**
+     * Un identifiant produit exploitable ne doit pas être un faux EAN :
+     * ni caractère répété (XXXX…, 0000…), ni valeur trop courte, ni texte sans chiffre.
+     */
+    private boolean isUsableGtin(String value) {
+        if (value == null) {
+            return false;
+        }
+        String v = value.trim();
+        if (v.length() < 6) {
+            return false;
+        }
+        String upper = v.toUpperCase(Locale.ROOT);
+        if (upper.matches("^(.)\\1+$")) {
+            return false;
+        }
+        if (upper.contains("XXX")) {
+            return false;
+        }
+        if (v.matches("^\\d+$")) {
+            return v.length() >= 8 && !v.matches("^0+$");
+        }
+        return v.chars().anyMatch(Character::isDigit);
     }
 
     private Boolean parseAvailability(String value) {
