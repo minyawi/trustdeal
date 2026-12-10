@@ -120,7 +120,10 @@ public class AwinFeedListConnector implements OfferConnector {
                     Map.entry("imageUrl", "image_link")
             );
         }
-        // Format Awin "create-a-feed" classique
+        // Format Awin "create-a-feed" classique.
+        // rrp_price = prix TTC éco-participation incluse (prix réel/buybox sur 123pneus),
+        // search_price = prix de base hors éco-participation. On affiche le prix réel.
+        // On ne mappe PAS rrp_price comme "prix barré" : ce n'est pas une promo.
         return Map.ofEntries(
                 Map.entry("externalId", "aw_product_id"),
                 Map.entry("gtin", "ean"),
@@ -128,8 +131,7 @@ public class AwinFeedListConnector implements OfferConnector {
                 Map.entry("brand", "brand_name"),
                 Map.entry("category", "merchant_category"),
                 Map.entry("description", "description"),
-                Map.entry("price", "search_price"),
-                Map.entry("listPrice", "rrp_price"),
+                Map.entry("price", "rrp_price"),
                 Map.entry("shipping", "delivery_cost"),
                 Map.entry("currency", "currency"),
                 Map.entry("url", "aw_deep_link"),
