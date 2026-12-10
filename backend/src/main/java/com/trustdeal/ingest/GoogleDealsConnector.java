@@ -169,7 +169,8 @@ public class GoogleDealsConnector implements OfferConnector {
             url.append("&tbs=").append(enc(properties.getTbs()));
         }
         url.append("&api_key=").append(enc(properties.getApiKey()));
-        String response = restClient.get().uri(url.toString()).retrieve().body(String.class);
+        // URI.create évite que RestClient/Spring ré-encode les % déjà encodés.
+        String response = restClient.get().uri(URI.create(url.toString())).retrieve().body(String.class);
         JsonNode root = mapper.readTree(response);
         // SerpApi renvoie organic_results ; certains plans/outils peuvent renvoyer organic.
         List<String> links = extractLinks(root, "organic_results");
