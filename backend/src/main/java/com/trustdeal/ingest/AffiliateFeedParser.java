@@ -270,11 +270,11 @@ public class AffiliateFeedParser {
 
         return new RawOffer(
                 trimToNull(values.get("externalId")),
-                gtin,
-                title,
-                trimToNull(values.get("brand")),
+                truncate(gtin, 255),
+                truncate(title, 255),
+                truncate(trimToNull(values.get("brand")), 255),
                 mapCategory(values.get("category"), title),
-                stripHtml(values.get("description")),
+                truncate(stripHtml(values.get("description")), 1000),
                 toMerchant(values, feed.getMerchant()),
                 price,
                 shipping,
@@ -465,6 +465,13 @@ public class AffiliateFeedParser {
 
     private String stripBom(String value) {
         return value != null && value.startsWith("\uFEFF") ? value.substring(1) : value;
+    }
+
+    private String truncate(String value, int max) {
+        if (value == null) {
+            return null;
+        }
+        return value.length() <= max ? value : value.substring(0, max);
     }
 
     private String trimToNull(String value) {

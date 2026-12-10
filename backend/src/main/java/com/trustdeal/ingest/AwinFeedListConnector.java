@@ -10,6 +10,7 @@ import org.springframework.web.client.RestClient;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -54,20 +55,19 @@ public class AwinFeedListConnector implements OfferConnector {
         List<RawOffer> all = new ArrayList<>();
         for (AwinFeedListEntry entry : selected) {
             try {
-                String content = normalizeContent(download(entry.url()));
+                String content = download(entry.url());
                 AffiliateFeedProperties.Feed feed = defaultFeed(entry, content);
                 List<RawOffer> offers = parser.parse(content, feed);
                 log.info("Awin feed {} ({}) : {} offre(s)", entry.feedId(), safe(entry.advertiserName()), offers.size());
                 if (offers.isEmpty()) {
                     String header = content.lines().findFirst().orElse("");
-                    long lines = content.lines().count();
-                    log.info("Awin feed {} header: {}", entry.feedId(), header.substring(0, Math.min(300, header.length())));
-                    log.info("Awin feed {} debug: lines={} delimiter='{}' format={}", entry.feedId(), lines, feed.getDelimiter(), feed.getFormat());
+                    log.info("Awin feed {} vide, en-tête reçu: {}", entry.feedId(),
+                            header.substring(0, Math.min(200, header.length())));
                 }
                 all.addAll(offers);
             } catch (Exception e) {
                 // Ne pas logger l'URL (contient la clé).
-                log.warn("Awin feed {} ({}) ignoré: {}", entry.feedId(), safe(entry.advertiserName()), e.getMessage());
+                log.warn("Awin feed {} ({}) ignoré: {}", entry.feedId(), safe(entry.advertiserName()), e.toString(), e);
             }
         }
         return all;
@@ -111,7 +111,7 @@ public class AwinFeedListConnector implements OfferConnector {
                     Map.entry("url", "aw_deep_link"),
                     Map.entry("inStock", "availability"),
                     Map.entry("merchantName", "advertiser_name"),
-                    Map.entry("merchantDomain", "")
+                    Map.entry("merchantDomain", "merchant_deep_link")
             );
         }
         // Format Awin "create-a-feed" classique
@@ -128,24 +128,16 @@ public class AwinFeedListConnector implements OfferConnector {
                 Map.entry("url", "aw_deep_link"),
                 Map.entry("inStock", "in_stock"),
                 Map.entry("merchantName", "merchant_name"),
-                Map.entry("merchantDomain", ""),
+                Map.entry("merchantDomain", "merchant_deep_link"),
                 Map.entry("imageUrl", "merchant_image_url")
         );
     }
 
-    private String normalizeContent(String content) {
-        if (content == null) return "";
-        String firstLine = content.lines().findFirst().orElse("");
-        // Certains flux Awin arrivent avec le séparateur URL-encodé (%2C) au lieu de virgules.
-        if (firstLine.contains("%2C") && !firstLine.contains(",")) {
-            return content.replace("%2C", ",");
-        }
-        return content;
-    }
-
     private String download(String url) {
+        // URI.create : passer une URI déjà construite évite que Spring ré-encode
+        // les %2C de l'URL Awin (delimiter/columns) et renvoie un flux vide.
         byte[] bytes = restClient.get()
-                .uri(url)
+                .uri(URI.create(url))
                 .header(HttpHeaders.USER_AGENT, "TrustDeal/0.1 (Awin datafeed)")
                 .retrieve()
                 .body(byte[].class);
@@ -160,7 +152,9 @@ public class AwinFeedListConnector implements OfferConnector {
                 throw new IllegalStateException("Flux gzip illisible", e);
             }
         }
-        return new String(content, StandardCharsets.UTF_8);
+        String text = new String(content, StandardCharsets.UTF_8);
+        log.debug("Awin feed téléchargé: {} octets compressés, {} caractères décompressés", bytes.length, text.length());
+        return text;
     }
 
     private boolean isGzip(byte[] bytes) {

@@ -116,7 +116,7 @@ public class IngestionOrchestrator {
         IngestionRun run = new IngestionRun();
         run.setSource(connector.sourceId());
         run.setStartedAt(LocalDateTime.now());
-        run.setStatus(IngestionStatus.FAILED);
+        run.setStatus(IngestionStatus.RUNNING);
         run.setMessage("Collecte en cours");
         run = runRepository.save(run);
 

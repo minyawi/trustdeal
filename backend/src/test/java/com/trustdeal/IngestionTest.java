@@ -1,5 +1,8 @@
 package com.trustdeal;
 
+import com.trustdeal.domain.IngestionRun;
+import com.trustdeal.domain.IngestionStatus;
+import com.trustdeal.ingest.IngestionOrchestrator;
 import com.trustdeal.repo.MerchantRepository;
 import com.trustdeal.repo.PricePointRepository;
 import com.trustdeal.repo.ProductRepository;
@@ -11,10 +14,10 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -35,34 +38,37 @@ class IngestionTest {
     @Autowired
     private PricePointRepository pricePointRepository;
 
+    @Autowired
+    private IngestionOrchestrator orchestrator;
+
     @Test
     void shouldIngestFeedIdempotently() throws Exception {
-        mockMvc.perform(post("/api/ingestion/run"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].source").value("demo-affiliate"))
-                .andExpect(jsonPath("$[0].status").value("SUCCESS"))
-                .andExpect(jsonPath("$[0].itemsRead").value(4))
-                .andExpect(jsonPath("$[0].itemsCreated").value(2))
-                .andExpect(jsonPath("$[0].itemsUpdated").value(1))
-                .andExpect(jsonPath("$[0].itemsSkipped").value(1));
+        List<IngestionRun> runs = orchestrator.runAll();
+        assertThat(runs).hasSize(1);
+        IngestionRun run = runs.get(0);
+        assertThat(run.getSource()).isEqualTo("demo-affiliate");
+        assertThat(run.getStatus()).isEqualTo(IngestionStatus.SUCCESS);
+        assertThat(run.getItemsRead()).isEqualTo(4);
+        assertThat(run.getItemsCreated()).isEqualTo(2);
+        assertThat(run.getItemsUpdated()).isEqualTo(1);
+        assertThat(run.getItemsSkipped()).isEqualTo(1);
 
-        mockMvc.perform(get("/api/deals"))
+        mockMvc.perform(get("/api/deals").param("featured", "false").param("size", "100"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(16))
-                .andExpect(jsonPath("$[?(@.title == 'Enceinte Bluetooth JBL Charge 5')]").isNotEmpty())
-                .andExpect(jsonPath("$[?(@.merchantDomain == 'pixelstore.example')]").isNotEmpty());
+                .andExpect(jsonPath("$.items.length()").value(16))
+                .andExpect(jsonPath("$.items[?(@.title == 'Enceinte Bluetooth JBL Charge 5')]").isNotEmpty())
+                .andExpect(jsonPath("$.items[?(@.merchantDomain == 'pixelstore.example')]").isNotEmpty());
 
         // Deuxième passage : aucune offre dupliquée, les prix sont mis à jour.
-        mockMvc.perform(post("/api/ingestion/run"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].status").value("SUCCESS"))
-                .andExpect(jsonPath("$[0].itemsCreated").value(0))
-                .andExpect(jsonPath("$[0].itemsUpdated").value(3))
-                .andExpect(jsonPath("$[0].itemsSkipped").value(1));
+        IngestionRun second = orchestrator.runAll().get(0);
+        assertThat(second.getStatus()).isEqualTo(IngestionStatus.SUCCESS);
+        assertThat(second.getItemsCreated()).isZero();
+        assertThat(second.getItemsUpdated()).isEqualTo(3);
+        assertThat(second.getItemsSkipped()).isEqualTo(1);
 
-        mockMvc.perform(get("/api/deals"))
+        mockMvc.perform(get("/api/deals").param("featured", "false").param("size", "100"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(16));
+                .andExpect(jsonPath("$.items.length()").value(16));
 
         Long merchantId = merchantRepository.findByDomain("pixelstore.example")
                 .orElseThrow()

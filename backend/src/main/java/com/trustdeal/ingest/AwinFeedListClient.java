@@ -22,7 +22,7 @@ public class AwinFeedListClient {
 
     public List<AwinFeedListEntry> fetch(String feedListUrl) {
         String body = restClient.get()
-                .uri(feedListUrl)
+                .uri(java.net.URI.create(feedListUrl))
                 .header(HttpHeaders.USER_AGENT, "TrustDeal/0.1 (Awin feedList)")
                 .retrieve()
                 .body(String.class);

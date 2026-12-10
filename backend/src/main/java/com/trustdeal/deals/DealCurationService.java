@@ -28,6 +28,7 @@ public class DealCurationService {
     public int curate() {
         List<Offer> offers = offerRepository.findAll();
         if (offers.isEmpty()) return 0;
+        offerRepository.resetFeatured();
 
         Map<Long, List<Offer>> byMerchant = offers.stream()
                 .filter(o -> o.getMerchant() != null && o.getMerchant().getId() != null)
@@ -65,16 +66,15 @@ public class DealCurationService {
             }
         }
 
-        int changed = 0;
+        List<Offer> selected = new ArrayList<>();
         for (Offer o : offers) {
-            boolean shouldFeature = featuredIds.contains(o.getId());
-            if (o.isFeatured() != shouldFeature) {
-                o.setFeatured(shouldFeature);
-                changed++;
+            if (featuredIds.contains(o.getId())) {
+                o.setFeatured(true);
+                selected.add(o);
             }
         }
-        offerRepository.saveAll(offers);
-        return changed;
+        offerRepository.saveAll(selected);
+        return selected.size();
     }
 
     private String dedupeKey(Offer o) {

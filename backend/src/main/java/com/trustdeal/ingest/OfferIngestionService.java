@@ -8,16 +8,23 @@ import com.trustdeal.repo.MerchantRepository;
 import com.trustdeal.repo.OfferRepository;
 import com.trustdeal.repo.PricePointRepository;
 import com.trustdeal.repo.ProductRepository;
+import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Normalise, déduplique et persiste les offres brutes.
@@ -27,50 +34,238 @@ import java.util.Optional;
  * - identité offre = (produit, domaine marchand) ;
  * - un seul relevé de prix par (produit, marchand, jour) ;
  * - une offre invalide est ignorée et comptée, jamais injectée en base.
+ *
+ * Les offres sont traitées par lots dans des transactions séparées : un import
+ * de plusieurs dizaines de milliers de lignes reste rapide et borné en mémoire.
  */
 @Service
 public class OfferIngestionService {
+
+    private static final int CHUNK_SIZE = 500;
+
+    private static final Set<String> AFFILIATE_HOSTS = Set.of(
+            "awin1.com", "www.awin1.com", "awin.com", "www.awin.com",
+            "productdata.awin.com", "productserve.com", "www.productserve.com"
+    );
 
     private final ProductRepository productRepository;
     private final MerchantRepository merchantRepository;
     private final OfferRepository offerRepository;
     private final PricePointRepository pricePointRepository;
+    private final EntityManager entityManager;
+    private final TransactionTemplate transactionTemplate;
 
     public OfferIngestionService(ProductRepository productRepository,
                                  MerchantRepository merchantRepository,
                                  OfferRepository offerRepository,
-                                 PricePointRepository pricePointRepository) {
+                                 PricePointRepository pricePointRepository,
+                                 EntityManager entityManager,
+                                 PlatformTransactionManager transactionManager) {
         this.productRepository = productRepository;
         this.merchantRepository = merchantRepository;
         this.offerRepository = offerRepository;
         this.pricePointRepository = pricePointRepository;
+        this.entityManager = entityManager;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
-    @Transactional
     public IngestionStats ingest(List<RawOffer> rawOffers, String sourceId) {
+        List<RawOffer> valid = new ArrayList<>(rawOffers.size());
+        int skipped = 0;
+        for (RawOffer raw : rawOffers) {
+            if (isValid(raw)) {
+                valid.add(raw);
+            } else {
+                skipped++;
+            }
+        }
+
         int created = 0;
         int updated = 0;
-        int skipped = 0;
-
-        for (RawOffer raw : rawOffers) {
-            if (!isValid(raw)) {
-                skipped++;
-                continue;
-            }
-
-            Product product = upsertProduct(raw);
-            Merchant merchant = upsertMerchant(raw.merchant(), raw.url(), sourceId);
-            boolean isNew = upsertOffer(raw, product, merchant);
-            recordPricePoint(raw, product, merchant);
-
-            if (isNew) {
-                created++;
-            } else {
-                updated++;
+        for (int start = 0; start < valid.size(); start += CHUNK_SIZE) {
+            List<RawOffer> chunk = valid.subList(start, Math.min(valid.size(), start + CHUNK_SIZE));
+            IngestionStats stats = transactionTemplate.execute(status -> ingestChunk(chunk, sourceId));
+            if (stats != null) {
+                created += stats.created();
+                updated += stats.updated();
             }
         }
 
         return new IngestionStats(rawOffers.size(), created, updated, skipped);
+    }
+
+    private IngestionStats ingestChunk(List<RawOffer> chunk, String sourceId) {
+        Map<String, RawOffer> sampleByGtin = new LinkedHashMap<>();
+        Map<String, RawOffer> sampleByDomain = new LinkedHashMap<>();
+        Set<String> gtins = new HashSet<>();
+        Map<String, String> names = new HashMap<>();
+        for (RawOffer raw : chunk) {
+            String gtin = raw.gtin().trim();
+            gtins.add(gtin);
+            sampleByGtin.putIfAbsent(gtin, raw);
+            String domain = domainFor(raw);
+            sampleByDomain.putIfAbsent(domain, raw);
+            names.put(domain, merchantNameFor(raw, domain));
+        }
+
+        Map<String, Product> products = new HashMap<>();
+        for (Product product : productRepository.findByGtinIn(gtins)) {
+            products.put(product.getGtin(), product);
+        }
+
+        Map<String, Merchant> merchants = new HashMap<>();
+        for (Merchant merchant : merchantRepository.findByDomainIn(sampleByDomain.keySet())) {
+            merchants.put(merchant.getDomain(), merchant);
+        }
+
+        for (String gtin : gtins) {
+            if (products.containsKey(gtin)) {
+                continue;
+            }
+            RawOffer sample = sampleByGtin.get(gtin);
+            Product product = new Product();
+            product.setGtin(gtin);
+            product.setTitle(sample.title().trim());
+            product.setBrand(hasText(sample.brand()) ? sample.brand().trim() : "Inconnu");
+            product.setCategory(hasText(sample.category()) ? sample.category().trim() : "Divers");
+            product.setDescription(sample.description());
+            entityManager.persist(product);
+            products.put(gtin, product);
+        }
+
+        for (Map.Entry<String, String> entry : names.entrySet()) {
+            String domain = entry.getKey();
+            if (merchants.containsKey(domain)) {
+                continue;
+            }
+            RawOffer sample = sampleByDomain.get(domain);
+            RawMerchant rawMerchant = sample.merchant();
+            Merchant merchant = new Merchant();
+            merchant.setName(truncate(entry.getValue(), 255));
+            merchant.setDomain(truncate(domain, 255));
+            merchant.setLegalName(rawMerchant == null ? null : truncate(rawMerchant.legalName(), 255));
+            merchant.setSiren(rawMerchant == null ? null : truncate(rawMerchant.siren(), 255));
+            merchant.setCountry((rawMerchant != null && hasText(rawMerchant.country()))
+                    ? truncate(rawMerchant.country().trim(), 255) : "FR");
+            merchant.setDomainCreatedAt(rawMerchant == null ? null : rawMerchant.domainCreatedAt());
+            merchant.setRating((rawMerchant == null || rawMerchant.rating() == null) ? 0.0 : rawMerchant.rating());
+            merchant.setReviewCount((rawMerchant == null || rawMerchant.reviewCount() == null) ? 0 : rawMerchant.reviewCount());
+            merchant.setAcceptsCard(rawMerchant != null && Boolean.TRUE.equals(rawMerchant.acceptsCard()));
+            merchant.setAcceptsPaypal(rawMerchant != null && Boolean.TRUE.equals(rawMerchant.acceptsPaypal()));
+            merchant.setWireOnly(rawMerchant != null && Boolean.TRUE.equals(rawMerchant.wireOnly()));
+            merchant.setReturnDays((rawMerchant == null || rawMerchant.returnDays() == null) ? 0 : rawMerchant.returnDays());
+            merchant.setHasCgv(rawMerchant != null && Boolean.TRUE.equals(rawMerchant.hasCgv()));
+            merchant.setHasContactPage(rawMerchant != null && Boolean.TRUE.equals(rawMerchant.hasContactPage()));
+            merchant.setIncidents((rawMerchant == null || rawMerchant.incidents() == null) ? 0 : rawMerchant.incidents());
+            merchant.setDescription(
+                    "Vendeur découvert via la source " + sourceId + ". Données à vérifier.");
+            entityManager.persist(merchant);
+            merchants.put(domain, merchant);
+        }
+
+        // Flush pour disposer des identifiants générés avant de créer les offres.
+        entityManager.flush();
+
+        List<Long> productIds = products.values().stream().map(Product::getId).distinct().toList();
+        List<Long> merchantIds = merchants.values().stream().map(Merchant::getId).distinct().toList();
+
+        Map<String, Offer> offers = new LinkedHashMap<>();
+        for (Offer offer : offerRepository.findByProductIdInAndMerchantIdIn(productIds, merchantIds)) {
+            offers.put(offerKey(offer.getProduct().getId(), offer.getMerchant().getId()), offer);
+        }
+
+        LocalDate today = LocalDate.now();
+        Set<String> pricePointKeys = new HashSet<>();
+        for (PricePoint point : pricePointRepository.findByDateAndProductIdInAndMerchantIdIn(today, productIds, merchantIds)) {
+            pricePointKeys.add(offerKey(point.getProduct().getId(), point.getMerchant().getId()));
+        }
+
+        int created = 0;
+        int updated = 0;
+        for (RawOffer raw : chunk) {
+            Product product = products.get(raw.gtin().trim());
+            Merchant merchant = merchants.get(domainFor(raw));
+            if (product == null || merchant == null) {
+                continue;
+            }
+
+            String key = offerKey(product.getId(), merchant.getId());
+            Offer offer = offers.get(key);
+            boolean isNew = offer == null;
+            if (isNew) {
+                offer = new Offer();
+                offer.setProduct(product);
+                offer.setMerchant(merchant);
+                offers.put(key, offer);
+                entityManager.persist(offer);
+                created++;
+            } else {
+                updated++;
+            }
+
+            BigDecimal safePrice = raw.price() == null ? BigDecimal.ZERO : raw.price();
+            offer.setPrice(safePrice.setScale(2, RoundingMode.HALF_UP));
+            offer.setShipping(raw.shipping() == null
+                    ? BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP)
+                    : raw.shipping().setScale(2, RoundingMode.HALF_UP));
+            offer.setCurrency(hasText(raw.currency()) ? raw.currency().trim().toUpperCase(Locale.ROOT) : "EUR");
+            offer.setUrl(raw.url().trim());
+            offer.setInStock(raw.inStock() == null || raw.inStock());
+            offer.setCouponCode(hasText(raw.couponCode()) ? raw.couponCode().trim() : null);
+            if (hasText(raw.imageUrl())) {
+                offer.setImageUrl(raw.imageUrl().trim());
+            }
+            offer.setSeenAt(LocalDateTime.now());
+
+            if (pricePointKeys.add(key)) {
+                PricePoint point = new PricePoint();
+                point.setProduct(product);
+                point.setMerchant(merchant);
+                point.setDate(today);
+                point.setPrice(safePrice.setScale(2, RoundingMode.HALF_UP));
+                entityManager.persist(point);
+            }
+        }
+
+        return new IngestionStats(chunk.size(), created, updated, 0);
+    }
+
+    private String offerKey(Long productId, Long merchantId) {
+        return productId + ":" + merchantId;
+    }
+
+    private String domainFor(RawOffer raw) {
+        RawMerchant merchant = raw.merchant();
+        String rawDomain = merchant != null && hasText(merchant.domain()) ? merchant.domain() : null;
+
+        if (hasText(rawDomain)) {
+            return normalizeDomain(rawDomain);
+        }
+
+        String urlHost = domainFromUrl(raw.url());
+        if (urlHost != null && !AFFILIATE_HOSTS.contains(urlHost)) {
+            return urlHost;
+        }
+
+        if (merchant != null && hasText(merchant.name())) {
+            return slug(merchant.name());
+        }
+        return urlHost == null ? "unknown.example" : urlHost;
+    }
+
+    private String merchantNameFor(RawOffer raw, String domain) {
+        RawMerchant merchant = raw.merchant();
+        if (merchant != null && hasText(merchant.name())) {
+            return merchant.name().trim();
+        }
+        return domain;
+    }
+
+    private String slug(String value) {
+        String slug = value.trim().toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", "-")
+                .replaceAll("(^-|-$)", "");
+        return slug.isBlank() ? "marchand-inconnu.merchant" : slug + ".merchant";
     }
 
     private boolean isValid(RawOffer raw) {
@@ -94,98 +289,12 @@ public class OfferIngestionService {
             java.net.URI uri = java.net.URI.create(url.trim());
             String host = uri.getHost();
             if (host == null) return null;
-            host = host.toLowerCase(java.util.Locale.ROOT);
+            host = host.toLowerCase(Locale.ROOT);
             if (host.startsWith("www.")) host = host.substring(4);
             return host;
         } catch (Exception e) {
             return null;
         }
-    }
-
-    private Product upsertProduct(RawOffer raw) {
-        String gtin = raw.gtin().trim();
-        return productRepository.findByGtin(gtin).orElseGet(() -> {
-            Product product = new Product();
-            product.setGtin(gtin);
-            product.setTitle(raw.title().trim());
-            product.setBrand(hasText(raw.brand()) ? raw.brand().trim() : "Inconnu");
-            product.setCategory(hasText(raw.category()) ? raw.category().trim() : "Divers");
-            product.setDescription(raw.description());
-            return productRepository.save(product);
-        });
-    }
-
-    private Merchant upsertMerchant(RawMerchant raw, String offerUrl, String sourceId) {
-        String rawDomain = (raw != null && hasText(raw.domain())) ? raw.domain() : domainFromUrl(offerUrl);
-        if (!hasText(rawDomain) && raw != null && hasText(raw.name())) {
-            rawDomain = raw.name().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "") + ".merchant";
-        }
-        String domain = normalizeDomain(rawDomain == null ? "unknown.example" : rawDomain);
-        String merchantName = (raw != null && hasText(raw.name())) ? raw.name().trim() : domain;
-        return merchantRepository.findByDomain(domain).orElseGet(() -> {
-            Merchant merchant = new Merchant();
-            merchant.setName(merchantName);
-            merchant.setDomain(domain);
-            merchant.setLegalName(raw == null ? null : raw.legalName());
-            merchant.setSiren(raw == null ? null : raw.siren());
-            merchant.setCountry((raw != null && hasText(raw.country())) ? raw.country().trim() : "FR");
-            merchant.setDomainCreatedAt(raw == null ? null : raw.domainCreatedAt());
-            merchant.setRating((raw == null || raw.rating() == null) ? 0.0 : raw.rating());
-            merchant.setReviewCount((raw == null || raw.reviewCount() == null) ? 0 : raw.reviewCount());
-            merchant.setAcceptsCard(raw != null && Boolean.TRUE.equals(raw.acceptsCard()));
-            merchant.setAcceptsPaypal(raw != null && Boolean.TRUE.equals(raw.acceptsPaypal()));
-            merchant.setWireOnly(raw != null && Boolean.TRUE.equals(raw.wireOnly()));
-            merchant.setReturnDays((raw == null || raw.returnDays() == null) ? 0 : raw.returnDays());
-            merchant.setHasCgv(raw != null && Boolean.TRUE.equals(raw.hasCgv()));
-            merchant.setHasContactPage(raw != null && Boolean.TRUE.equals(raw.hasContactPage()));
-            merchant.setIncidents((raw == null || raw.incidents() == null) ? 0 : raw.incidents());
-            merchant.setDescription(
-                    "Vendeur découvert via la source " + sourceId + ". Données à vérifier.");
-            return merchantRepository.save(merchant);
-        });
-    }
-
-    private boolean upsertOffer(RawOffer raw, Product product, Merchant merchant) {
-        Optional<Offer> existing = offerRepository
-                .findFirstByProductIdAndMerchantId(product.getId(), merchant.getId());
-        boolean created = existing.isEmpty();
-
-        Offer offer = existing.orElseGet(Offer::new);
-        offer.setProduct(product);
-        offer.setMerchant(merchant);
-        BigDecimal safePrice = raw.price() == null ? BigDecimal.ZERO : raw.price();
-        offer.setPrice(safePrice.setScale(2, RoundingMode.HALF_UP));
-        offer.setShipping(raw.shipping() == null
-                ? BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP)
-                : raw.shipping().setScale(2, RoundingMode.HALF_UP));
-        offer.setCurrency(hasText(raw.currency()) ? raw.currency().trim().toUpperCase(Locale.ROOT) : "EUR");
-        offer.setUrl(raw.url().trim());
-        offer.setInStock(raw.inStock() == null || raw.inStock());
-        offer.setCouponCode(hasText(raw.couponCode()) ? raw.couponCode().trim() : null);
-        if (hasText(raw.imageUrl())) {
-            offer.setImageUrl(raw.imageUrl().trim());
-        }
-        if (!created && offer.getImageUrl() == null && hasText(raw.imageUrl())) {
-            offer.setImageUrl(raw.imageUrl().trim());
-        }
-        offer.setSeenAt(LocalDateTime.now());
-
-        offerRepository.save(offer);
-        return created;
-    }
-
-    private void recordPricePoint(RawOffer raw, Product product, Merchant merchant) {
-        LocalDate today = LocalDate.now();
-        PricePoint point = pricePointRepository
-                .findFirstByProductIdAndMerchantIdAndDate(product.getId(), merchant.getId(), today)
-                .orElseGet(PricePoint::new);
-
-        point.setProduct(product);
-        point.setMerchant(merchant);
-        point.setDate(today);
-        BigDecimal safePrice = raw.price() == null ? BigDecimal.ZERO : raw.price();
-        point.setPrice(safePrice.setScale(2, RoundingMode.HALF_UP));
-        pricePointRepository.save(point);
     }
 
     private String normalizeDomain(String value) {
@@ -195,7 +304,19 @@ public class OfferIngestionService {
         if (slash >= 0) {
             domain = domain.substring(0, slash);
         }
-        return domain;
+        int colon = domain.indexOf(':');
+        if (colon >= 0) {
+            domain = domain.substring(0, colon);
+        }
+        if (domain.startsWith("www.")) {
+            domain = domain.substring(4);
+        }
+        return domain.isBlank() ? "unknown.example" : domain;
+    }
+
+    private String truncate(String value, int max) {
+        if (value == null) return null;
+        return value.length() <= max ? value : value.substring(0, max);
     }
 
     private boolean hasText(String value) {

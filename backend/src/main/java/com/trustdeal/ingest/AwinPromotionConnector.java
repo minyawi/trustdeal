@@ -66,7 +66,7 @@ public class AwinPromotionConnector implements OfferConnector {
         );
 
         String response = restClient.post()
-                .uri(url)
+                .uri(java.net.URI.create(url))
                 .header("Authorization", "Bearer " + properties.getApiToken().trim())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body)

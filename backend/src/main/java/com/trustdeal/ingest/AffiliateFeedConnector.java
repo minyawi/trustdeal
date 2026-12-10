@@ -97,7 +97,7 @@ public class AffiliateFeedConnector implements OfferConnector {
 
         if (location.startsWith("http://") || location.startsWith("https://")) {
             byte[] bytes = restClient.get()
-                    .uri(location)
+                    .uri(java.net.URI.create(location))
                     .header(HttpHeaders.USER_AGENT, "TrustDeal/0.1 (flux affilié)")
                     .retrieve()
                     .body(byte[].class);

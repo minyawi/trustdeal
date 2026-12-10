@@ -32,5 +32,5 @@ trustdeal:
             url: aw_deep_link
             inStock: availability
             merchantName: advertiser_name
-            merchantDomain: ""
+            merchantDomain: merchant_deep_link
             imageUrl: image_link

@@ -78,7 +78,7 @@ public class ShopifyOfferConnector implements OfferConnector {
 
             try {
                 String json = restClient.get()
-                        .uri(url)
+                        .uri(java.net.URI.create(url))
                         .retrieve()
                         .body(String.class);
 

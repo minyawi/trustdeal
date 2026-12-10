@@ -50,8 +50,10 @@ public class DealService {
         int safePage = Math.max(0, page);
         int safeSize = Math.min(Math.max(1, size), 100);
 
-        List<DealDto> all = offerRepository.findAll().stream()
-                .filter(o -> featuredOnly == null || !featuredOnly || o.isFeatured())
+        List<Offer> candidates = Boolean.TRUE.equals(featuredOnly)
+                ? offerRepository.findByFeaturedTrue()
+                : offerRepository.findAll();
+        List<DealDto> all = candidates.stream()
                 .map(o -> toDeal(o, interests))
                 .filter(d -> {
                     if (category != null && !category.isBlank()

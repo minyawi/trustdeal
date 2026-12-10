@@ -21,11 +21,11 @@ class TrustDealApplicationTests {
 
     @Test
     void shouldExposeSeededDeals() throws Exception {
-        mockMvc.perform(get("/api/deals"))
+        mockMvc.perform(get("/api/deals").param("featured", "false").param("size", "100"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(org.hamcrest.Matchers.greaterThanOrEqualTo(14)))
-                .andExpect(jsonPath("$[0].dealScore").isNumber())
-                .andExpect(jsonPath("$[0].trustLevel").exists());
+                .andExpect(jsonPath("$.items.length()").value(org.hamcrest.Matchers.greaterThanOrEqualTo(14)))
+                .andExpect(jsonPath("$.items[0].dealScore").isNumber())
+                .andExpect(jsonPath("$.items[0].trustLevel").exists());
     }
 
     @Test
