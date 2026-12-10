@@ -59,9 +59,7 @@ trustdeal:
       locale: ${GOOGLE_DEALS_LOCALE:fr}
       tbs: ${GOOGLE_DEALS_TBS:qdr:w}
       queries:
-        - "smartphone promotion"
-        - "aspirateur robot promotion"
-        - "baskets sneakers promo"
+        - "promotion high-tech maison électroménager mode beauté sport"
     amazon:
       # Deals Amazon via SerpApi (engine=amazon). 1 requête = 1 appel.
       enabled: ${AMAZON_DEALS_ENABLED:false}
@@ -69,9 +67,7 @@ trustdeal:
       domain: ${AMAZON_DEALS_DOMAIN:amazon.fr}
       max-results-per-query: ${AMAZON_DEALS_MAX_RESULTS:10}
       queries:
-        - "smartphone promo"
-        - "aspirateur robot promo"
-        - "chaussures baskets promo"
+        - "promotion high-tech maison mode sport beauté"
   ai:
     # Laissez vide pour utiliser le moteur d'explication local (aucune clé requise).
     api-key: ${OPENAI_API_KEY:}
