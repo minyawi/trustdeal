@@ -151,14 +151,21 @@ public class GoogleDealsConnector implements OfferConnector {
     }
 
     private List<String> searchSerpApi(String query) throws Exception {
+        String location = "fr".equalsIgnoreCase(properties.getCountry()) ? "France" : properties.getCountry();
         String url = "https://serpapi.com/search.json?engine=google&q="
                 + URLEncoder.encode(query, StandardCharsets.UTF_8)
+                + "&location=" + enc(location)
+                + "&google_domain=google." + enc(properties.getCountry().toLowerCase(Locale.ROOT))
                 + "&gl=" + enc(properties.getCountry())
                 + "&hl=" + enc(properties.getLocale())
                 + "&num=" + properties.getMaxResultsPerQuery()
                 + "&api_key=" + enc(properties.getApiKey());
         String response = restClient.get().uri(url).retrieve().body(String.class);
-        return extractLinks(mapper.readTree(response), "organic_results");
+        JsonNode root = mapper.readTree(response);
+        // SerpApi renvoie organic_results ; certains plans/outils peuvent renvoyer organic.
+        List<String> links = extractLinks(root, "organic_results");
+        if (links.isEmpty()) links = extractLinks(root, "organic");
+        return links;
     }
 
     private List<String> extractLinks(JsonNode root, String field) {
