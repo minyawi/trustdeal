@@ -17,19 +17,16 @@ public class GoogleDealsProperties {
     private String apiKey;
     /** Requêtes à lancer. */
     private List<String> queries = new ArrayList<>(List.of(
-            "smartphone promotion",
-            "ecouteurs bluetooth promo",
-            "aspirateur robot promo",
-            "machine a cafe promotion",
-            "baskets promo",
-            "valise cabine promotion"
+            "smartphone promotion"
     ));
-    private int maxResultsPerQuery = 20;
-    private int maxPages = 30;
+    private int maxResultsPerQuery = 10;
+    private int maxPages = 20;
     private String country = "fr";
     private String locale = "fr";
     /** Filtre temporel Google (ex: qdr:d, qdr:w, qdr:m). */
     private String tbs = "qdr:w";
+    /** Nombre max de résolutions d'URL marchande via SerpApi web (0 = désactivé). */
+    private int maxUrlResolutions = 2;
 
     public boolean isEnabled() { return enabled; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
@@ -51,4 +48,6 @@ public class GoogleDealsProperties {
     public void setTbs(String tbs) { this.tbs = tbs; }
     public String getEngine() { return engine; }
     public void setEngine(String engine) { this.engine = engine; }
+    public int getMaxUrlResolutions() { return maxUrlResolutions; }
+    public void setMaxUrlResolutions(int maxUrlResolutions) { this.maxUrlResolutions = maxUrlResolutions; }
 }

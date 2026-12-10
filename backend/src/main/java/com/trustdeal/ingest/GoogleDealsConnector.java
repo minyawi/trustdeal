@@ -116,6 +116,7 @@ public class GoogleDealsConnector implements OfferConnector {
             }
             if (offers.size() >= properties.getMaxPages()) break;
         }
+        resolveMerchantUrls(offers);
         log.info("Google Shopping: {} offre(s) total", offers.size());
         return offers;
     }
@@ -307,6 +308,94 @@ public class GoogleDealsConnector implements OfferConnector {
         if (node == null || node.isNull() || node.isMissingNode()) return null;
         if (node.isNumber()) return node.decimalValue();
         return parseMoney(node.asText());
+    }
+
+    /**
+     * Résout quelques URLs Google Shopping vers une vraie page marchand.
+     * Limité à maxUrlResolutions appels SerpApi (free tier friendly).
+     */
+    private void resolveMerchantUrls(List<RawOffer> offers) {
+        int budget = Math.max(0, properties.getMaxUrlResolutions());
+        if (budget == 0) return;
+        String provider = properties.getProvider() == null ? "serpapi" : properties.getProvider().trim().toLowerCase(Locale.ROOT);
+        if (!"serpapi".equals(provider)) return; // résolution via SerpApi web search uniquement
+
+        int used = 0;
+        for (int i = 0; i < offers.size() && used < budget; i++) {
+            RawOffer o = offers.get(i);
+            if (o == null || !isGoogleUrl(o.url())) continue;
+            // Priorité aux deals HOT/SUPER_HOT
+            if (o.hotLevel() == null && used >= 1) continue;
+            try {
+                String merchantUrl = resolveOneMerchantUrl(o);
+                if (merchantUrl != null && !isGoogleUrl(merchantUrl)) {
+                    String domain = domainOf(hostOf(merchantUrl));
+                    if (domain == null || domain.isBlank() || "unknown".equals(domain)) {
+                        domain = slugDomain(o.merchant() == null ? null : o.merchant().name());
+                    }
+                    RawMerchant merchant = new RawMerchant(
+                            o.merchant() == null ? domain : o.merchant().name(),
+                            domain, null, null, "FR", null,
+                            null, null, null, null, null, null, null, null, null
+                    );
+                    offers.set(i, new RawOffer(
+                            o.externalId(), o.gtin(), o.title(), o.brand(), o.category(), o.description(),
+                            merchant, o.price(), o.listPrice(), o.shipping(), o.currency(),
+                            merchantUrl, o.inStock(), o.couponCode(), o.imageUrl(), o.hotLevel()
+                    ));
+                    log.info("URL marchande résolue pour '{}': {}", o.title(), domain);
+                }
+            } catch (Exception e) {
+                log.debug("Résolution URL échouée pour '{}': {}", o.title(), e.toString());
+            } finally {
+                used++;
+            }
+        }
+        log.info("Résolution URL marchande: {}/{} appel(s) utilisés", used, budget);
+    }
+
+    private boolean isGoogleUrl(String url) {
+        if (url == null) return true;
+        try {
+            String host = URI.create(url).getHost();
+            return host != null && (host.contains("google.") || host.contains("googleusercontent."));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private String resolveOneMerchantUrl(RawOffer offer) throws Exception {
+        String source = offer.merchant() == null ? "" : offer.merchant().name();
+        String q = (offer.title() == null ? "" : offer.title()) + " " + source + " acheter";
+        List<String> links = searchSerpApiWebLinks(q.trim(), 5);
+        for (String link : links) {
+            if (link == null || isGoogleUrl(link)) continue;
+            String host = domainOf(hostOf(link));
+            if (host == null || host.isBlank() || "unknown".equals(host)) continue;
+            // évite agrégateurs/comparateurs
+            if (BLOCKED_DOMAINS.contains(host)) continue;
+            if (host.endsWith("dealabs.com") || host.endsWith("ma-reduc.com") || host.endsWith("radins.com")
+                    || host.endsWith("igraal.com") || host.endsWith("idealo.fr") || host.endsWith("lecomparateur.fr")) continue;
+            return link;
+        }
+        return null;
+    }
+
+    private List<String> searchSerpApiWebLinks(String query, int num) throws Exception {
+        String location = "fr".equalsIgnoreCase(properties.getCountry()) ? "France" : properties.getCountry();
+        StringBuilder url = new StringBuilder("https://serpapi.com/search.json?engine=google&q=")
+                .append(URLEncoder.encode(query, StandardCharsets.UTF_8))
+                .append("&location=").append(enc(location))
+                .append("&google_domain=google.").append(enc(properties.getCountry().toLowerCase(Locale.ROOT)))
+                .append("&gl=").append(enc(properties.getCountry()))
+                .append("&hl=").append(enc(properties.getLocale()))
+                .append("&num=").append(Math.max(1, Math.min(num, 10)))
+                .append("&api_key=").append(enc(properties.getApiKey()));
+        String response = restClient.get().uri(URI.create(url.toString())).retrieve().body(String.class);
+        JsonNode root = mapper.readTree(response);
+        List<String> links = extractLinks(root, "organic_results");
+        if (links.isEmpty()) links = extractLinks(root, "organic");
+        return links;
     }
 
     private String slugDomain(String source) {

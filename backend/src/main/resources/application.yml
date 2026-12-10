@@ -52,18 +52,14 @@ trustdeal:
       provider: ${GOOGLE_DEALS_PROVIDER:serpapi}   # serper | serpapi
       engine: ${GOOGLE_DEALS_ENGINE:google_shopping} # google_shopping (produits prix) | google (pages web)
       api-key: ${GOOGLE_DEALS_API_KEY:${SERPER_API_KEY:${SERPAPI_API_KEY:}}}
-      max-results-per-query: ${GOOGLE_DEALS_MAX_RESULTS:20}
-      max-pages: ${GOOGLE_DEALS_MAX_PAGES:60}
+      max-results-per-query: ${GOOGLE_DEALS_MAX_RESULTS:10}
+      max-pages: ${GOOGLE_DEALS_MAX_PAGES:20}
+      max-url-resolutions: ${GOOGLE_DEALS_MAX_URL_RESOLUTIONS:2}
       country: ${GOOGLE_DEALS_COUNTRY:fr}
       locale: ${GOOGLE_DEALS_LOCALE:fr}
       tbs: ${GOOGLE_DEALS_TBS:qdr:w}
       queries:
         - "smartphone promotion"
-        - "ecouteurs bluetooth promo"
-        - "aspirateur robot promo"
-        - "machine a cafe promotion"
-        - "baskets promo"
-        - "valise cabine promotion"
     awin:
       # API Promotions Awin (vouchers/campagnes). Nécessite AWIN_PUBLISHER_ID + AWIN_API_TOKEN (env vars).
       # Pour des deals PRODUITS avec prix/EAN, préfère le flux datafeed Awin via le connecteur affiliate CSV/XML.
