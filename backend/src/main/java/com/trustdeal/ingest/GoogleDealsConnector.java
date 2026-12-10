@@ -233,7 +233,8 @@ public class GoogleDealsConnector implements OfferConnector {
         String title = text(item, "title");
         if (title == null || title.isBlank()) return null;
 
-        String link = firstNonBlank(text(item, "product_link"), text(item, "link"));
+        // link = lien marchand ; product_link = page Google Shopping
+        String link = firstNonBlank(text(item, "link"), text(item, "product_link"));
         if (link == null || link.isBlank()) return null;
 
         BigDecimal price = firstNonNull(
@@ -249,6 +250,10 @@ public class GoogleDealsConnector implements OfferConnector {
 
         String source = firstNonBlank(text(item, "source"), domainOf(hostOf(link)));
         String domain = domainOf(hostOf(link));
+        if (domain == null || domain.endsWith("google.fr") || domain.endsWith("google.com")) {
+            // Lien Google Shopping : pas de domaine marchand fiable, on garde le nom source.
+            domain = slugDomain(source);
+        }
         if (source == null) source = domain;
         String image = text(item, "thumbnail");
         String rating = text(item, "rating");
@@ -301,6 +306,15 @@ public class GoogleDealsConnector implements OfferConnector {
         if (node == null || node.isNull() || node.isMissingNode()) return null;
         if (node.isNumber()) return node.decimalValue();
         return parseMoney(node.asText());
+    }
+
+    private String slugDomain(String source) {
+        if (source == null || source.isBlank()) return "google-shopping";
+        String s = source.toLowerCase(Locale.ROOT).trim()
+                .replaceAll("[^a-z0-9]+", "-")
+                .replaceAll("(^-|-$)", "");
+        if (s.isBlank()) s = "google-shopping";
+        return s + ".merchant";
     }
 
     private List<String> extractLinks(JsonNode root, String field) {

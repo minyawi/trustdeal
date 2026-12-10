@@ -42,7 +42,7 @@ trustdeal:
     # Collecte planifiée désactivée par défaut en démo (déclenchable via POST /api/ingestion/run).
     scheduled-enabled: false
     cron: "0 0 */6 * * *"
-    demo-feed-enabled: true
+    demo-feed-enabled: ${DEMO_FEED_ENABLED:false}
     demo-feed: classpath:feeds/demo-affiliate.json
   sources:
     google:
