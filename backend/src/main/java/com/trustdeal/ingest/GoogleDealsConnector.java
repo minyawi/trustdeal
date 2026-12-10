@@ -86,9 +86,12 @@ public class GoogleDealsConnector implements OfferConnector {
 
     @Override
     public List<RawOffer> fetch() {
-        if (properties.getApiKey() == null || properties.getApiKey().isBlank()) {
+        String apiKey = resolveApiKey();
+        if (apiKey == null || apiKey.isBlank()) {
             throw new IllegalStateException("trustdeal.sources.google.api-key manquant (SERPER_API_KEY / SERPAPI_API_KEY)");
         }
+        // injecte la clé résolue pour les appels search
+        properties.setApiKey(apiKey);
 
         Set<String> urls = collectResultUrls();
         log.info("Google deals: {} URL(s) candidates après recherche", urls.size());
@@ -416,4 +419,24 @@ public class GoogleDealsConnector implements OfferConnector {
     }
 
     private String enc(String v) { return URLEncoder.encode(v == null ? "" : v, StandardCharsets.UTF_8); }
+
+    private String resolveApiKey() {
+        String key = properties.getApiKey();
+        if (key != null && !key.isBlank()) return key.trim();
+        key = getenv("SERPER_API_KEY");
+        if (key != null && !key.isBlank()) return key.trim();
+        key = getenv("SERPAPI_API_KEY");
+        if (key != null && !key.isBlank()) return key.trim();
+        key = getenv("GOOGLE_DEALS_API_KEY");
+        if (key != null && !key.isBlank()) return key.trim();
+        return null;
+    }
+
+    private String getenv(String name) {
+        try {
+            return System.getenv(name);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
 }
