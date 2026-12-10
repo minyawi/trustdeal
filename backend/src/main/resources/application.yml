@@ -45,6 +45,23 @@ trustdeal:
     demo-feed-enabled: true
     demo-feed: classpath:feeds/demo-affiliate.json
   sources:
+    google:
+      # Recherche automatique de deals HOT via Google (SERP API). Sans dépendance Awin.
+      # Nécessite SERPER_API_KEY ou SERPAPI_API_KEY.
+      enabled: ${GOOGLE_DEALS_ENABLED:false}
+      provider: ${GOOGLE_DEALS_PROVIDER:serper}   # serper | serpapi
+      api-key: ${GOOGLE_DEALS_API_KEY:${SERPER_API_KEY:${SERPAPI_API_KEY:}}}
+      max-results-per-query: ${GOOGLE_DEALS_MAX_RESULTS:10}
+      max-pages: ${GOOGLE_DEALS_MAX_PAGES:30}
+      country: ${GOOGLE_DEALS_COUNTRY:fr}
+      locale: ${GOOGLE_DEALS_LOCALE:fr}
+      queries:
+        - "code promo aujourd'hui France"
+        - "promotions exceptionnelles site marchand"
+        - "offres flash high tech"
+        - "bons plans high tech"
+        - "promotion chaussures code réduction"
+        - "soldes électroménager promotion"
     awin:
       # API Promotions Awin (vouchers/campagnes). Nécessite AWIN_PUBLISHER_ID + AWIN_API_TOKEN (env vars).
       # Pour des deals PRODUITS avec prix/EAN, préfère le flux datafeed Awin via le connecteur affiliate CSV/XML.

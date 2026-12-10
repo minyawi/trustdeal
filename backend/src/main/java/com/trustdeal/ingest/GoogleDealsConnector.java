@@ -1,0 +1,412 @@
+package com.trustdeal.ingest;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+
+import java.math.BigDecimal;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Récupère des promotions "HOT" à partir de recherches Google (via API SERP),
+ * puis visite les pages résultats pour extraire des offres.
+ *
+ * MVP volontairement simple : extraction heuristique (JSON-LD / meta / texte).
+ * L'IA de filtrage peut être branchée ensuite via AiAdvisor/filtre dédié.
+ */
+@Component
+@ConditionalOnProperty(prefix = "trustdeal.sources.google", name = "enabled", havingValue = "true")
+@EnableConfigurationProperties(GoogleDealsProperties.class)
+public class GoogleDealsConnector implements OfferConnector {
+
+    private static final Logger log = LoggerFactory.getLogger(GoogleDealsConnector.class);
+
+    private static final Pattern JSON_LD = Pattern.compile(
+            "<script[^>]+type=[\"']application/ld\\+json[\"'][^>]*>(.*?)</script>",
+            Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    private static final Pattern META_PRICE = Pattern.compile(
+            "property=[\"']product:price:amount[\"']\\s+content=[\"']([^\"']+)[\"']|content=[\"']([^\"']+)[\"']\\s+property=[\"']product:price:amount[\"']",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern META_CURRENCY = Pattern.compile(
+            "property=[\"']product:price:currency[\"']\\s+content=[\"']([^\"']+)[\"']|content=[\"']([^\"']+)[\"']\\s+property=[\"']product:price:currency[\"']",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern OG_TITLE = Pattern.compile(
+            "property=[\"']og:title[\"']\\s+content=[\"']([^\"']+)[\"']|content=[\"']([^\"']+)[\"']\\s+property=[\"']og:title[\"']",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern OG_IMAGE = Pattern.compile(
+            "property=[\"']og:image[\"']\\s+content=[\"']([^\"']+)[\"']|content=[\"']([^\"']+)[\"']\\s+property=[\"']og:image[\"']",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern TITLE_TAG = Pattern.compile("<title[^>]*>(.*?)</title>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    private static final Pattern COUPON = Pattern.compile(
+            "\\b(?:code\\s*promo|promo\\s*code|coupon|code)\\s*[:#-]?\\s*([A-Z0-9][A-Z0-9-]{3,24})\\b",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern PERCENT = Pattern.compile("(-\\s*\\d{1,2}\\s*%|\\d{1,2}\\s*%)");
+
+    private static final Set<String> BLOCKED_DOMAINS = Set.of(
+            "google.com", "www.google.com", "google.fr", "www.google.fr",
+            "facebook.com", "www.facebook.com", "youtube.com", "www.youtube.com",
+            "instagram.com", "www.instagram.com", "tiktok.com", "www.tiktok.com",
+            "pinterest.com", "www.pinterest.com"
+    );
+
+    private final GoogleDealsProperties properties;
+    private final ObjectMapper mapper;
+    private final RestClient restClient = RestClient.builder()
+            .defaultHeader(HttpHeaders.USER_AGENT, "Mozilla/5.0 (compatible; TrustDealBot/0.1; +https://trustdeal.local)")
+            .build();
+
+    public GoogleDealsConnector(GoogleDealsProperties properties, ObjectMapper mapper) {
+        this.properties = properties;
+        this.mapper = mapper;
+    }
+
+    @Override
+    public String sourceId() {
+        return "google-hot-deals";
+    }
+
+    @Override
+    public List<RawOffer> fetch() {
+        if (properties.getApiKey() == null || properties.getApiKey().isBlank()) {
+            throw new IllegalStateException("trustdeal.sources.google.api-key manquant (SERPER_API_KEY / SERPAPI_API_KEY)");
+        }
+
+        Set<String> urls = collectResultUrls();
+        log.info("Google deals: {} URL(s) candidates après recherche", urls.size());
+
+        List<RawOffer> offers = new ArrayList<>();
+        int scanned = 0;
+        for (String url : urls) {
+            if (scanned >= properties.getMaxPages()) break;
+            scanned++;
+            try {
+                RawOffer offer = fetchAndExtract(url);
+                if (offer != null) {
+                    offers.add(offer);
+                }
+            } catch (Exception e) {
+                log.debug("Google deal ignoré {}: {}", url, e.toString());
+            }
+        }
+        log.info("Google deals: {} offre(s) extraites sur {} page(s)", offers.size(), scanned);
+        return offers;
+    }
+
+    private Set<String> collectResultUrls() {
+        Set<String> urls = new LinkedHashSet<>();
+        for (String query : properties.getQueries()) {
+            if (query == null || query.isBlank()) continue;
+            try {
+                urls.addAll(search(query.trim()));
+            } catch (Exception e) {
+                log.warn("Recherche Google échouée pour '{}': {}", query, e.toString());
+            }
+            if (urls.size() >= properties.getMaxPages() * 2) break;
+        }
+        return urls;
+    }
+
+    private List<String> search(String query) throws Exception {
+        String provider = properties.getProvider() == null ? "serper" : properties.getProvider().trim().toLowerCase(Locale.ROOT);
+        return switch (provider) {
+            case "serpapi" -> searchSerpApi(query);
+            default -> searchSerper(query);
+        };
+    }
+
+    private List<String> searchSerper(String query) throws Exception {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("q", query);
+        body.put("gl", properties.getCountry());
+        body.put("hl", properties.getLocale());
+        body.put("num", properties.getMaxResultsPerQuery());
+
+        String response = restClient.post()
+                .uri("https://google.serper.dev/search")
+                .header("X-API-KEY", properties.getApiKey())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(mapper.writeValueAsString(body))
+                .retrieve()
+                .body(String.class);
+        return extractLinks(mapper.readTree(response), "organic");
+    }
+
+    private List<String> searchSerpApi(String query) throws Exception {
+        String url = "https://serpapi.com/search.json?engine=google&q="
+                + URLEncoder.encode(query, StandardCharsets.UTF_8)
+                + "&gl=" + enc(properties.getCountry())
+                + "&hl=" + enc(properties.getLocale())
+                + "&num=" + properties.getMaxResultsPerQuery()
+                + "&api_key=" + enc(properties.getApiKey());
+        String response = restClient.get().uri(url).retrieve().body(String.class);
+        return extractLinks(mapper.readTree(response), "organic_results");
+    }
+
+    private List<String> extractLinks(JsonNode root, String field) {
+        List<String> links = new ArrayList<>();
+        JsonNode arr = root.path(field);
+        if (!arr.isArray()) return links;
+        for (JsonNode item : arr) {
+            String link = text(item, "link");
+            if (link == null) continue;
+            try {
+                URI uri = URI.create(link);
+                String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
+                if (host.isBlank() || BLOCKED_DOMAINS.contains(host)) continue;
+                if (!"http".equalsIgnoreCase(uri.getScheme()) && !"https".equalsIgnoreCase(uri.getScheme())) continue;
+                links.add(link);
+            } catch (Exception ignored) {
+                // URL invalide
+            }
+        }
+        return links;
+    }
+
+    private RawOffer fetchAndExtract(String url) throws Exception {
+        String html = restClient.get()
+                .uri(URI.create(url))
+                .header(HttpHeaders.ACCEPT_LANGUAGE, "fr-FR,fr;q=0.9,en;q=0.5")
+                .retrieve()
+                .body(String.class);
+        if (html == null || html.isBlank()) return null;
+        if (html.length() > 800_000) html = html.substring(0, 800_000);
+
+        URI uri = URI.create(url);
+        String domain = domainOf(uri.getHost());
+        String merchantName = domain;
+
+        String title = firstNonBlank(meta(OG_TITLE, html), tag(TITLE_TAG, html));
+        String image = meta(OG_IMAGE, html);
+        BigDecimal price = parseMoney(meta(META_PRICE, html));
+        BigDecimal listPrice = null;
+        String currency = firstNonBlank(meta(META_CURRENCY, html), "EUR");
+        String brand = null;
+        String coupon = extractCoupon(html);
+
+        JsonNode product = findProductJsonLd(html);
+        if (product != null) {
+            title = firstNonBlank(text(product, "name"), title);
+            image = firstNonBlank(image, extractImage(product));
+            brand = extractBrand(product);
+            JsonNode offersNode = product.path("offers");
+            JsonNode offerNode = offersNode.isArray() ? offersNode.get(0) : offersNode;
+            if (offerNode != null && !offerNode.isMissingNode()) {
+                price = firstNonNull(parseMoney(text(offerNode, "price")), price);
+                currency = firstNonBlank(text(offerNode, "priceCurrency"), currency);
+                String availability = text(offerNode, "availability");
+                // priceSpecification / highPrice as list price hint
+                listPrice = parseMoney(text(offerNode, "highPrice"));
+                if (listPrice != null && price != null && listPrice.compareTo(price) <= 0) listPrice = null;
+            }
+        }
+
+        title = clean(title);
+        if (title == null || title.length() < 5) return null;
+
+        // Heuristique HOT : il faut au moins un signal promo/prix.
+        boolean hasPromoSignal = coupon != null || listPrice != null || PERCENT.matcher(title + " " + safeSnippet(html)).find();
+        if (price == null && !hasPromoSignal) return null;
+
+        String externalId = Integer.toHexString(url.hashCode());
+        String category = "Divers";
+        String description = "Deal détecté via recherche Google (" + domain + ").";
+
+        RawMerchant merchant = new RawMerchant(
+                merchantName, domain, null, null, "FR", null,
+                null, null, null, null, null, null, null, null, null
+        );
+
+        return new RawOffer(
+                externalId,
+                "google-" + externalId,
+                truncate(title, 255),
+                truncate(brand, 255),
+                category,
+                description,
+                merchant,
+                price,
+                listPrice,
+                BigDecimal.ZERO,
+                currency,
+                url,
+                null,
+                coupon,
+                image
+        );
+    }
+
+    private JsonNode findProductJsonLd(String html) {
+        Matcher m = JSON_LD.matcher(html);
+        while (m.find()) {
+            String json = m.group(1).trim();
+            try {
+                JsonNode node = mapper.readTree(json);
+                JsonNode found = findProductNode(node);
+                if (found != null) return found;
+            } catch (Exception ignored) {
+                // JSON-LD invalide
+            }
+        }
+        return null;
+    }
+
+    private JsonNode findProductNode(JsonNode node) {
+        if (node == null || node.isMissingNode()) return null;
+        if (node.isArray()) {
+            for (JsonNode item : node) {
+                JsonNode found = findProductNode(item);
+                if (found != null) return found;
+            }
+            return null;
+        }
+        if (node.isObject()) {
+            String type = text(node, "@type");
+            if (type != null && type.toLowerCase(Locale.ROOT).contains("product")) return node;
+            if (node.has("@graph")) return findProductNode(node.get("@graph"));
+        }
+        return null;
+    }
+
+    private String extractImage(JsonNode product) {
+        JsonNode img = product.get("image");
+        if (img == null || img.isMissingNode()) return null;
+        if (img.isTextual()) return img.asText();
+        if (img.isArray() && img.size() > 0) {
+            JsonNode first = img.get(0);
+            if (first.isTextual()) return first.asText();
+            if (first.isObject()) return text(first, "url");
+        }
+        if (img.isObject()) return text(img, "url");
+        return null;
+    }
+
+    private String extractBrand(JsonNode product) {
+        JsonNode brand = product.get("brand");
+        if (brand == null || brand.isMissingNode()) return null;
+        if (brand.isTextual()) return brand.asText();
+        if (brand.isObject()) return text(brand, "name");
+        return null;
+    }
+
+    private String extractCoupon(String html) {
+        // Cherche dans une fenêtre de texte raisonnable.
+        String text = safeSnippet(html);
+        Matcher m = COUPON.matcher(text);
+        while (m.find()) {
+            String code = m.group(1);
+            if (code == null) continue;
+            code = code.trim().toUpperCase(Locale.ROOT);
+            if (code.length() < 4 || code.length() > 24) continue;
+            if (code.matches("\\d+")) continue;
+            if (Set.of("PROMO", "CODE", "COUPON", "REDUCTION").contains(code)) continue;
+            return code;
+        }
+        return null;
+    }
+
+    private String safeSnippet(String html) {
+        String s = html.replaceAll("(?is)<script.*?>.*?</script>", " ")
+                .replaceAll("(?is)<style.*?>.*?</style>", " ")
+                .replaceAll("(?is)<[^>]+>", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+        return s.length() > 6000 ? s.substring(0, 6000) : s;
+    }
+
+    private String meta(Pattern pattern, String html) {
+        Matcher m = pattern.matcher(html);
+        if (!m.find()) return null;
+        for (int i = 1; i <= m.groupCount(); i++) {
+            if (m.group(i) != null && !m.group(i).isBlank()) return clean(m.group(i));
+        }
+        return null;
+    }
+
+    private String tag(Pattern pattern, String html) {
+        Matcher m = pattern.matcher(html);
+        return m.find() ? clean(m.group(1)) : null;
+    }
+
+    private BigDecimal parseMoney(String value) {
+        if (value == null) return null;
+        String v = value.trim().replace('\u00A0', ' ').replace(" ", "");
+        if (v.isBlank()) return null;
+        Matcher m = Pattern.compile("(\\d{1,3}(?:[.,\\s]\\d{3})*(?:[.,]\\d{2})|\\d+(?:[.,]\\d{2})?)").matcher(v);
+        if (!m.find()) return null;
+        String n = m.group(1);
+        // normalise 1.234,56 / 1,234.56 / 12,90
+        if (n.contains(",") && n.contains(".")) {
+            if (n.lastIndexOf(',') > n.lastIndexOf('.')) {
+                n = n.replace(".", "").replace(',', '.');
+            } else {
+                n = n.replace(",", "");
+            }
+        } else if (n.contains(",")) {
+            n = n.replace(',', '.');
+        }
+        try {
+            return new BigDecimal(n);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private String text(JsonNode node, String field) {
+        if (node == null) return null;
+        JsonNode v = node.get(field);
+        if (v == null || v.isNull() || v.isMissingNode()) return null;
+        String s = v.asText();
+        return (s == null || s.isBlank() || "null".equals(s)) ? null : s.trim();
+    }
+
+    private String domainOf(String host) {
+        if (host == null) return "unknown";
+        String h = host.toLowerCase(Locale.ROOT).trim();
+        if (h.startsWith("www.")) h = h.substring(4);
+        return h;
+    }
+
+    private String clean(String s) {
+        if (s == null) return null;
+        String v = s.replaceAll("\\s+", " ").trim();
+        return v.isBlank() ? null : v;
+    }
+
+    private String truncate(String s, int max) {
+        if (s == null) return null;
+        return s.length() <= max ? s : s.substring(0, max);
+    }
+
+    private String firstNonBlank(String... values) {
+        if (values == null) return null;
+        for (String v : values) if (v != null && !v.isBlank()) return v;
+        return null;
+    }
+
+    private BigDecimal firstNonNull(BigDecimal... values) {
+        if (values == null) return null;
+        for (BigDecimal v : values) if (v != null) return v;
+        return null;
+    }
+
+    private String enc(String v) { return URLEncoder.encode(v == null ? "" : v, StandardCharsets.UTF_8); }
+}
