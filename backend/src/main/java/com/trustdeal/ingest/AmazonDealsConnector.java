@@ -187,6 +187,8 @@ public class AmazonDealsConnector implements OfferConnector {
         if (key != null && !key.isBlank()) return key.trim();
         key = getenv("SERPAPI_API_KEY");
         if (key != null && !key.isBlank()) return key.trim();
+        key = getenv("SERPER_API_KEY");
+        if (key != null && !key.isBlank()) return key.trim();
         key = getenv("GOOGLE_DEALS_API_KEY");
         if (key != null && !key.isBlank()) return key.trim();
         return null;

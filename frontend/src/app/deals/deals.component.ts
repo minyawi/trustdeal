@@ -164,12 +164,12 @@ import { Deal } from '../models';
         <div class="deals-grid">
           @for (deal of deals(); track deal.offerId) {
             <a class="deal-card" [class.risky]="deal.suspicious" [routerLink]="['/deals', deal.offerId]">
-              <div class="deal-media" [style.background]="'linear-gradient(135deg,#eef2ff,#f8fafc)'"
-                   style="border-radius:12px; overflow:hidden; margin-bottom:12px; aspect-ratio: 16/9; display:flex; align-items:center; justify-content:center;">
+              <div class="deal-media" [style.background]="'#ffffff'"
+                   style="border-radius:12px; overflow:hidden; margin-bottom:12px; aspect-ratio: 4/3; display:flex; align-items:center; justify-content:center; border:1px solid #eef2f7;">
                 @if (deal.imageUrl) {
                   <img [src]="deal.imageUrl" [alt]="deal.title" loading="lazy"
                        (error)="$any($event.target).style.display='none'; $any($event.target).nextElementSibling.style.display='flex'"
-                       style="width:100%; height:100%; object-fit:cover; display:block;" />
+                       style="width:100%; height:100%; object-fit:contain; display:block; padding:10px; background:#fff;" />
                   <div style="display:none; width:100%; height:100%; align-items:center; justify-content:center; padding:16px; text-align:center;">
                     <div>
                       <div style="font-weight:700; font-size:18px;">{{ deal.merchantName }}</div>
@@ -191,7 +191,7 @@ import { Deal } from '../models';
                   <div class="deal-meta">{{ deal.brand }} · {{ deal.merchantName }}</div>
                 </div>
                 <span class="badge" [class]="'badge ' + trustClass(deal.trustLevel)">
-                  Confiance {{ deal.trustLevel | lowercase }}
+                  {{ trustLabel(deal.trustLevel) }}
                 </span>
               </div>
 
@@ -390,5 +390,11 @@ export class DealsComponent {
     if (level === 'FAIBLE') return 'good';
     if (level === 'MOYEN') return 'warn';
     return 'bad';
+  }
+
+  trustLabel(level: string): string {
+    if (level === 'FAIBLE') return 'Confiance élevée';
+    if (level === 'MOYEN') return 'Confiance moyenne';
+    return 'Confiance à vérifier';
   }
 }

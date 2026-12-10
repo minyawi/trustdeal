@@ -37,7 +37,7 @@ springdoc:
 
 trustdeal:
   seed:
-    enabled: true
+    enabled: false
   ingestion:
     # Collecte planifiée désactivée par défaut en démo (déclenchable via POST /api/ingestion/run).
     scheduled-enabled: false
@@ -46,11 +46,11 @@ trustdeal:
     demo-feed: classpath:feeds/demo-affiliate.json
   sources:
     google:
-      # Recherche automatique de deals HOT via Google (SERP API).
+      # Recherche automatique de deals HOT via SerpApi (URLs marchandes réelles en mode google).
       # Nécessite SERPAPI_API_KEY.
       enabled: ${GOOGLE_DEALS_ENABLED:false}
       provider: ${GOOGLE_DEALS_PROVIDER:serpapi}   # serper | serpapi
-      engine: ${GOOGLE_DEALS_ENGINE:google_shopping} # google_shopping (produits prix) | google (pages web)
+      engine: ${GOOGLE_DEALS_ENGINE:google_shopping} # google_shopping (prix structurés) | google (pages web)
       api-key: ${GOOGLE_DEALS_API_KEY:${SERPER_API_KEY:${SERPAPI_API_KEY:}}}
       max-results-per-query: ${GOOGLE_DEALS_MAX_RESULTS:10}
       max-pages: ${GOOGLE_DEALS_MAX_PAGES:20}
@@ -59,7 +59,7 @@ trustdeal:
       locale: ${GOOGLE_DEALS_LOCALE:fr}
       tbs: ${GOOGLE_DEALS_TBS:qdr:w}
       queries:
-        - "smartphone promotion"
+        - "smartphone promo vente flash -40% ajouter au panier site:amazon.fr OR site:cdiscount.com OR site:fnac.com OR site:darty.com OR site:boulanger.com"
     amazon:
       # Deals Amazon via SerpApi (engine=amazon). 1 requête = 1 appel.
       enabled: ${AMAZON_DEALS_ENABLED:false}

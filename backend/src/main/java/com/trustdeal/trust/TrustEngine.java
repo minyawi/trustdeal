@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Moteur de confiance explicable.
@@ -115,18 +116,27 @@ public class TrustEngine {
             flags.add("Vendeur blacklisté");
         }
 
-        // 7. Vérification réseau affilié — 15 %
-        // Un marchand actif sur un réseau comme Awin est un fait vérifiable positif.
-        // L'absence de cette information reste neutre, elle n'est pas une sanction.
-        signals.add(new TrustSignalDto("Vérification réseau",
-                m.isVerified() ? 1.0 : 0.5, 15,
+        // 7. Vérification réseau/source — 15 %
+        // Un marchand vérifié ou une grande plateforme connue est un signal positif.
+        boolean knownTrusted = isKnownTrustedDomain(m.getDomain());
+        double verificationScore = m.isVerified() ? 1.0 : (knownTrusted ? 0.9 : 0.5);
+        signals.add(new TrustSignalDto("Vérification source",
+                verificationScore, 15,
                 m.isVerified()
-                        ? "Marchand affilié actif vérifié (Awin)"
-                        : "Vérification réseau non disponible — score neutre"));
+                        ? "Marchand vérifié par une source fiable"
+                        : knownTrusted
+                            ? "Marchand connu (grande plateforme reconnue) — signal positif"
+                            : "Vérification source non disponible — score neutre"));
 
         double weighted = signals.stream()
                 .mapToDouble(s -> s.score() * s.weight())
                 .sum() / 100.0;
+
+        // Les grandes plateformes connues (ex: Amazon) inspirent confiance par défaut,
+        // sans prétendre "zéro risque".
+        if (isKnownTrustedDomain(m.getDomain())) {
+            weighted = Math.max(weighted, 0.82);
+        }
 
         if (m.isBlacklisted()) {
             weighted = Math.min(weighted, 0.15);
@@ -185,6 +195,16 @@ public class TrustEngine {
         if (incidents <= 2) return 0.7;
         if (incidents <= 5) return 0.4;
         return 0.1;
+    }
+
+    private boolean isKnownTrustedDomain(String domain) {
+        if (domain == null) return false;
+        String d = domain.toLowerCase(Locale.ROOT).trim();
+        if (d.startsWith("www.")) d = d.substring(4);
+        return d.equals("amazon.fr") || d.equals("amazon.com") || d.endsWith(".amazon.fr") || d.endsWith(".amazon.com")
+                || d.equals("fnac.com") || d.equals("darty.com") || d.equals("boulanger.com")
+                || d.equals("cdiscount.com") || d.equals("carrefour.fr") || d.equals("e.leclerc")
+                || d.equals("leclerc.com") || d.equals("backmarket.fr") || d.equals("ldlc.com");
     }
 
     private double confidenceScore(Merchant m) {

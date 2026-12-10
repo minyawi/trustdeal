@@ -30,7 +30,7 @@ import { DealDetail } from '../models';
             </p>
           </div>
           <span class="badge" [class]="'badge ' + trustClass(d.deal.trustLevel)">
-            Risque {{ d.deal.trustLevel | lowercase }}
+            {{ trustLabel(d.deal.trustLevel) }}
           </span>
         </div>
 
@@ -143,7 +143,7 @@ import { DealDetail } from '../models';
                   </div>
                 </div>
                 <span class="badge" [class]="'badge ' + trustClass(d.trust.level)">
-                  {{ d.trust.level }}
+                  {{ trustLabel(d.trust.level) }}
                 </span>
               </div>
 
@@ -251,6 +251,12 @@ export class DealDetailComponent {
     if (level === 'FAIBLE') return 'good';
     if (level === 'MOYEN') return 'warn';
     return 'bad';
+  }
+
+  trustLabel(level: string): string {
+    if (level === 'FAIBLE') return 'Confiance élevée';
+    if (level === 'MOYEN') return 'Confiance moyenne';
+    return 'Confiance à vérifier';
   }
 
   promoLabel(deal: any): string {

@@ -447,6 +447,7 @@ public class GoogleDealsConnector implements OfferConnector {
         String currency = firstNonBlank(meta(META_CURRENCY, html), "EUR");
         String brand = null;
         String coupon = extractCoupon(html);
+        String metaDescription = meta(Pattern.compile("name=[\"']description[\"']\\s+content=[\"']([^\"']+)[\"']|content=[\"']([^\"']+)[\"']\\s+name=[\"']description[\"']", Pattern.CASE_INSENSITIVE), html);
 
         JsonNode product = findProductJsonLd(html);
         if (product != null) {
@@ -472,6 +473,10 @@ public class GoogleDealsConnector implements OfferConnector {
         if (listPrice == null) {
             listPrice = extractListPriceFromText(safeSnippet(html), price);
         }
+        // Fallback prix depuis le texte visible (utile si pas de JSON-LD/meta)
+        if (price == null) {
+            price = extractPriceFromText(safeSnippet(html));
+        }
         if (listPrice != null && price != null && listPrice.compareTo(price) <= 0) {
             listPrice = null;
         }
@@ -483,7 +488,8 @@ public class GoogleDealsConnector implements OfferConnector {
         String externalId = Integer.toHexString(url.hashCode());
         String category = classifyCategory((title == null ? "" : title) + " " + (brand == null ? "" : brand) + " " + domain);
         String hotLevel = classifyHotLevel(price, listPrice, title);
-        String description = "Deal détecté via recherche Google (" + domain + ")" + (hotLevel == null ? "." : " [" + hotLevel + "].");
+        String description = firstNonBlank(clean(metaDescription),
+                "Deal détecté via recherche Google (" + domain + ")" + (hotLevel == null ? "." : " [" + hotLevel + "]."));
 
         RawMerchant merchant = new RawMerchant(
                 merchantName, domain, null, null, "FR", null,
@@ -727,12 +733,23 @@ public class GoogleDealsConnector implements OfferConnector {
 
     private BigDecimal extractListPriceFromText(String text, BigDecimal currentPrice) {
         if (text == null || currentPrice == null || currentPrice.compareTo(BigDecimal.ZERO) <= 0) return null;
-        // Heuristique simple: chercher "prix barré/avant/prix conseillé X €"
         Matcher m = Pattern.compile("(?:prix barr[eé]|prix conseill[eé]|avant|était|etait)\\D{0,30}(\\d{1,4}(?:[.,]\\d{2})?)\\s*€", Pattern.CASE_INSENSITIVE)
                 .matcher(text);
         if (m.find()) {
             BigDecimal lp = parseMoney(m.group(1));
             if (lp != null && lp.compareTo(currentPrice) > 0) return lp;
+        }
+        return null;
+    }
+
+    private BigDecimal extractPriceFromText(String text) {
+        if (text == null) return null;
+        // Cherche un prix € proche de mots-clés d'achat
+        Matcher m = Pattern.compile("(?:prix|acheter|offre|promo|vente|seulement|à partir de|a partir de)\\D{0,40}(\\d{1,4}(?:[.,]\\d{2})?)\\s*€", Pattern.CASE_INSENSITIVE)
+                .matcher(text);
+        if (m.find()) {
+            BigDecimal p = parseMoney(m.group(1));
+            if (p != null && p.compareTo(new BigDecimal("1")) >= 0 && p.compareTo(new BigDecimal("50000")) <= 0) return p;
         }
         return null;
     }
