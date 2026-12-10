@@ -146,6 +146,7 @@ public class AwinPromotionConnector implements OfferConnector {
                 description,
                 merchant,
                 price,
+                null,
                 BigDecimal.ZERO,
                 "EUR",
                 url,

@@ -59,4 +59,23 @@ class TrustEngineTest {
                 "Litiges signalés"
         );
     }
+
+    @Test
+    void shouldNotPunishUnknownDataAndStayMediumWhenVerified() {
+        Merchant merchant = new Merchant();
+        merchant.setName("Simbye");
+        merchant.setDomain("simbye.com");
+        merchant.setCountry("FR");
+        merchant.setVerified(true);
+
+        TrustScoreDto score = engine.compute(merchant);
+
+        // Données absentes = neutres, pas « risque élevé ».
+        assertThat(score.level()).isEqualTo("MOYEN");
+        assertThat(score.score()).isGreaterThanOrEqualTo(60);
+        assertThat(score.level()).isNotEqualTo("ÉLEVÉ");
+        assertThat(score.flags()).isEmpty();
+        // Peu de données disponibles → confiance basse, affichée explicitement.
+        assertThat(score.confidence()).isLessThanOrEqualTo(20);
+    }
 }

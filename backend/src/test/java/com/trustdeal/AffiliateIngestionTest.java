@@ -63,7 +63,7 @@ class AffiliateIngestionTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0]").value("affiliate"));
 
-        mockMvc.perform(get("/api/deals").param("featured", "false").param("size", "100"))
+        mockMvc.perform(get("/api/deals").param("featured", "false").param("promo", "false").param("size", "100"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[?(@.title == 'Tapis de yoga premium')]").isNotEmpty())
                 .andExpect(jsonPath("$.items[?(@.merchantDomain == 'yogapro.example')]").isNotEmpty())

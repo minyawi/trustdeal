@@ -14,6 +14,7 @@ public record RawOffer(
         String description,
         RawMerchant merchant,
         BigDecimal price,
+        BigDecimal listPrice,
         BigDecimal shipping,
         String currency,
         String url,

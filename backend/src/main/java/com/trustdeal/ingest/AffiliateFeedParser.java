@@ -33,7 +33,7 @@ public class AffiliateFeedParser {
     /** Champs normalisés que le mapping peut redéfinir. */
     static final List<String> FIELDS = List.of(
             "externalId", "gtin", "title", "brand", "category", "description",
-            "price", "shipping", "currency", "url", "inStock", "couponCode",
+            "price", "listPrice", "salePrice", "shipping", "currency", "url", "inStock", "couponCode",
             "merchantName", "merchantDomain", "merchantLegalName", "merchantSiren",
             "merchantCountry", "merchantDomainCreatedAt", "merchantRating",
             "merchantReviewCount", "merchantAcceptsCard", "merchantAcceptsPaypal",
@@ -260,8 +260,26 @@ public class AffiliateFeedParser {
         String title = trimToNull(values.get("title"));
         String gtin = firstNonBlank(values.get("gtin"), values.get("mpn"), values.get("upc"), values.get("isbn"), values.get("externalId"));
 
-        BigDecimal price = parseMoney(values.get("price"));
-        if (price == null) price = parseMoney(values.get("sale_price"));
+        BigDecimal regularPrice = parseMoney(values.get("price"));
+        BigDecimal salePrice = parseMoney(values.get("salePrice"));
+        BigDecimal declaredListPrice = parseMoney(values.get("listPrice"));
+
+        // Google Shopping : "price" = prix catalogue, "sale_price" = prix promo.
+        // Awin classique : "price" = search_price (prix courant), "listPrice" = rrp_price.
+        BigDecimal price = regularPrice;
+        BigDecimal listPrice = declaredListPrice;
+        if (salePrice != null && salePrice.compareTo(BigDecimal.ZERO) > 0
+                && regularPrice != null && salePrice.compareTo(regularPrice) < 0) {
+            price = salePrice;
+            listPrice = regularPrice;
+        } else if (price == null) {
+            price = salePrice;
+        }
+        // Un prix barré n'a de sens que s'il est strictement supérieur au prix courant.
+        if (listPrice != null && (price == null || listPrice.compareTo(price) <= 0)) {
+            listPrice = null;
+        }
+
         BigDecimal shipping = parseMoney(values.get("shipping"));
         String url = firstNonBlank(values.get("url"), values.get("link"), values.get("aw_deep_link"));
         String imageUrl = firstNonBlank(values.get("imageUrl"), values.get("merchant_image_url"), values.get("large_image"), values.get("image_link"), values.get("aw_image_url"), values.get("thumbnail"));
@@ -277,13 +295,25 @@ public class AffiliateFeedParser {
                 truncate(stripHtml(values.get("description")), 1000),
                 toMerchant(values, feed.getMerchant()),
                 price,
+                listPrice,
                 shipping,
-                firstNonBlank(values.get("currency"), feed.getCurrency()),
+                firstNonBlank(currencyFromPrice(values.get("salePrice")),
+                        currencyFromPrice(values.get("price")),
+                        values.get("currency"), feed.getCurrency()),
                 url,
                 inStock,
                 trimToNull(values.get("couponCode")),
                 imageUrl
         );
+    }
+
+    /** Extrait une devise ISO (ex. "2.95 EUR" → EUR) des flux Google Shopping. */
+    private String currencyFromPrice(String value) {
+        if (value == null) return null;
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                .compile("\\b([A-Z]{3})\\b")
+                .matcher(value.trim());
+        return matcher.find() ? matcher.group(1) : null;
     }
 
     private Boolean parseAvailability(String value) {

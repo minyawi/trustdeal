@@ -21,11 +21,15 @@ export interface Deal {
   category: string;
   merchantName: string;
   merchantDomain: string;
+  country?: string | null;
   price: number;
+  listPrice?: number | null;
   shipping: number;
   totalPrice: number;
   referencePrice: number;
   discountPct: number;
+  promo?: boolean;
+  promoType?: 'PRIX_BARRE' | 'BAISSE_PRIX' | 'CODE_PROMO' | null;
   trustScore: number;
   trustLevel: 'FAIBLE' | 'MOYEN' | 'ÉLEVÉ';
   dealScore: number;

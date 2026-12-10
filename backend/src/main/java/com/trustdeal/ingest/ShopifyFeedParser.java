@@ -111,6 +111,7 @@ public class ShopifyFeedParser {
                 stripHtml(product.bodyHtml()),
                 merchant,
                 price,
+                null,
                 BigDecimal.ZERO,
                 currency,
                 url,

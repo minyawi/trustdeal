@@ -28,6 +28,8 @@ export interface DealFilters {
   maxPrice?: number | null;
   minTrust?: number | null;
   q?: string;
+  promoOnly?: boolean;
+  country?: string;
   page?: number;
   size?: number;
 }
@@ -44,6 +46,10 @@ export class ApiService {
     const size = filters.size ?? 20;
     if (this.useMocks) {
       let deals = [...MOCK_DEALS];
+      if (filters.promoOnly) deals = deals.filter(d => d.promo !== false);
+      if (filters.country && filters.country !== 'ALL') {
+        deals = deals.filter(d => (d.country ?? 'FR') === filters.country);
+      }
       if (filters.category) deals = deals.filter(d => d.category.toLowerCase() === filters.category!.toLowerCase());
       if (filters.maxPrice != null) deals = deals.filter(d => d.totalPrice <= filters.maxPrice!);
       if (filters.minTrust != null) deals = deals.filter(d => d.trustScore >= filters.minTrust!);
@@ -62,6 +68,8 @@ export class ApiService {
     if (filters.maxPrice != null) params = params.set('maxPrice', filters.maxPrice);
     if (filters.minTrust != null) params = params.set('minTrust', filters.minTrust);
     if (filters.q) params = params.set('q', filters.q);
+    params = params.set('promo', String(filters.promoOnly ?? true));
+    params = params.set('country', filters.country ?? 'FR');
     params = params.set('page', page).set('size', size);
     return this.http.get<PageResponse<Deal>>(`${this.base}/deals`, { params });
   }

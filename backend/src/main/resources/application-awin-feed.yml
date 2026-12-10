@@ -27,10 +27,12 @@ trustdeal:
             category: product_type
             description: description
             price: price
+            listPrice: price
+            salePrice: sale_price
             shipping: shipping
             currency: currency
             url: aw_deep_link
             inStock: availability
             merchantName: advertiser_name
-            merchantDomain: merchant_deep_link
+            merchantDomain: link
             imageUrl: image_link

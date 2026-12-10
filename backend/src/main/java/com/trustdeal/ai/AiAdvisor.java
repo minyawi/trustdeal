@@ -41,6 +41,7 @@ public class AiAdvisor {
                           BigDecimal totalPrice,
                           BigDecimal reference,
                           double discountPct,
+                          String promoType,
                           TrustScoreDto trust,
                           boolean suspicious,
                           List<String> flags) {
@@ -48,12 +49,23 @@ public class AiAdvisor {
         StringBuilder sb = new StringBuilder();
         if (suspicious) {
             sb.append("⚠️ Méfiance : ");
+        } else if ("CODE_PROMO".equals(promoType)) {
+            sb.append("🏷️ Code promo : ");
+        } else if (promoType != null) {
+            sb.append("✅ Promotion vérifiée : ");
         } else {
-            sb.append("✅ Bon plan : ");
+            sb.append("ℹ️ Offre au prix catalogue : ");
         }
 
-        sb.append(String.format(Locale.FRANCE, "%.0f %% sous le prix médian 90 j (%.2f €). ",
-                discountPct, reference == null ? price : reference));
+        if (discountPct > 0 && reference != null) {
+            String base = "PRIX_BARRE".equals(promoType) ? "prix barré" : "prix habituel";
+            sb.append(String.format(Locale.FRANCE, "%.0f %% sous le %s (%.2f €). ",
+                    discountPct, base, reference));
+        } else if ("CODE_PROMO".equals(promoType)) {
+            sb.append("un code de réduction est disponible sur cette offre. ");
+        } else {
+            sb.append("aucune promotion vérifiée n'est disponible sur cette offre. ");
+        }
         sb.append("Vendeur ").append(merchantName)
                 .append(" — risque ").append(trust.level().toLowerCase(Locale.FRANCE))
                 .append(" (").append(trust.score()).append("/100). ");

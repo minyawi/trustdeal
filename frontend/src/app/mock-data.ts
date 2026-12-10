@@ -7,7 +7,7 @@ const daysAgo = (n: number) => {
   return d.toISOString().slice(0, 10);
 };
 
-export const MOCK_DEALS: Deal[] = [
+const MOCK_DEALS_RAW: Deal[] = [
   {
     offerId: 1, title: 'Casque Sony WH-1000XM5', brand: 'Sony', category: 'High-Tech',
     merchantName: 'TechNova', merchantDomain: 'technova.example', price: 329, shipping: 0, totalPrice: 329,
@@ -53,6 +53,16 @@ export const MOCK_DEALS: Deal[] = [
     flags: ['Virement uniquement', 'Offre à risque', 'Prix anormalement bas']
   }
 ];
+
+// La démo Cloudflare utilise les mocks : on les marque comme promotions vérifiées
+// pour illustrer le badge, sans jamais prétendre à un « risque zéro ».
+export const MOCK_DEALS: Deal[] = MOCK_DEALS_RAW.map((deal) => ({
+  ...deal,
+  country: 'FR',
+  promo: true,
+  promoType: deal.couponCode ? 'CODE_PROMO' : 'BAISSE_PRIX',
+  listPrice: deal.referencePrice,
+}));
 
 export const MOCK_MERCHANTS: MerchantTrust[] = [
   { id: 1, name: 'TechNova', domain: 'technova.example', description: 'Marchand high-tech fiable avec service client réactif.', trust: { score: 98, confidence: 100, level: 'FAIBLE', computedAt: new Date().toISOString(), flags: [], signals: [

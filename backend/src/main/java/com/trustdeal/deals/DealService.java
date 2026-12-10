@@ -2,6 +2,7 @@ package com.trustdeal.deals;
 
 import com.trustdeal.ai.AiAdvisor;
 import com.trustdeal.api.PageResponse;
+import com.trustdeal.domain.Merchant;
 import com.trustdeal.domain.Offer;
 import com.trustdeal.domain.PricePoint;
 import com.trustdeal.domain.Product;
@@ -14,6 +15,7 @@ import com.trustdeal.trust.TrustScoreDto;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
@@ -22,9 +24,15 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 public class DealService {
+
+    /** Remise minimale pour qualifier une promo « prix barré ». */
+    private static final double LIST_PRICE_MIN_DISCOUNT = 3.0;
+    /** Baisse minimale face au prix habituel du même vendeur pour qualifier une promo. */
+    private static final double HISTORY_MIN_DISCOUNT = 5.0;
 
     private final OfferRepository offerRepository;
     private final PricePointRepository pricePointRepository;
@@ -44,8 +52,10 @@ public class DealService {
         this.aiAdvisor = aiAdvisor;
     }
 
-    @Cacheable(cacheNames = "deals", key = "T(java.util.Objects).hash(#category, #maxPrice, #minTrust, #q, #featuredOnly, #page, #size)")
-    public PageResponse<DealDto> findDeals(String category, BigDecimal maxPrice, Double minTrust, String q, Boolean featuredOnly, int page, int size) {
+    @Cacheable(cacheNames = "deals", key = "T(java.util.Objects).hash(#category, #maxPrice, #minTrust, #q, #featuredOnly, #promoOnly, #country, #page, #size)")
+    public PageResponse<DealDto> findDeals(String category, BigDecimal maxPrice, Double minTrust, String q,
+                                           Boolean featuredOnly, Boolean promoOnly, String country,
+                                           int page, int size) {
         List<UserInterest> interests = interestRepository.findByUserIdAndActiveTrue("demo");
         int safePage = Math.max(0, page);
         int safeSize = Math.min(Math.max(1, size), 100);
@@ -53,9 +63,21 @@ public class DealService {
         List<Offer> candidates = Boolean.TRUE.equals(featuredOnly)
                 ? offerRepository.findByFeaturedTrue()
                 : offerRepository.findAll();
+
+        // Détecter une baisse de prix demande une requête d'historique par offre.
+        // On ne le fait que sur un ensemble raisonnable (offres mises en avant).
+        boolean allowHistory = candidates.size() <= 1000;
+
         List<DealDto> all = candidates.stream()
-                .map(o -> toDeal(o, interests))
+                .map(o -> toDeal(o, interests, allowHistory))
                 .filter(d -> {
+                    if (Boolean.TRUE.equals(promoOnly) && !d.promo()) {
+                        return false;
+                    }
+                    if (country != null && !country.isBlank() && !"ALL".equalsIgnoreCase(country)
+                            && !normCountry(country).equals(normCountry(d.country()))) {
+                        return false;
+                    }
                     if (category != null && !category.isBlank()
                             && (d.category() == null || !d.category().equalsIgnoreCase(category))) {
                         return false;
@@ -90,7 +112,7 @@ public class DealService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Offre introuvable"));
 
         List<UserInterest> interests = interestRepository.findByUserIdAndActiveTrue("demo");
-        DealDto deal = toDeal(offer, interests);
+        DealDto deal = toDeal(offer, interests, true);
         TrustScoreDto trust = trustEngine.compute(offer.getMerchant());
 
         List<PricePointDto> history = pricePointRepository
@@ -104,27 +126,23 @@ public class DealService {
 
     public List<DealDto> recommend(String query, BigDecimal maxPrice) {
         String category = detectCategory(query);
-        return findDeals(category, maxPrice, 0.0, null, false, 0, 20).items();
+        return findDeals(category, maxPrice, 0.0, null, false, false, "FR", 0, 20).items();
     }
 
-    private DealDto toDeal(Offer offer, List<UserInterest> interests) {
-        TrustScoreDto trust = trustEngine.compute(offer.getMerchant());
+    private DealDto toDeal(Offer offer, List<UserInterest> interests, boolean allowHistory) {
+        Merchant merchant = offer.getMerchant();
+        TrustScoreDto trust = trustEngine.compute(merchant);
         BigDecimal price = offer.getPrice() == null ? BigDecimal.ZERO : offer.getPrice();
-        boolean voucherDeal = price.compareTo(BigDecimal.ZERO) <= 0 && offer.getCouponCode() != null;
-        BigDecimal reference = voucherDeal ? null : referencePrice(offer.getProduct(), price);
+        boolean voucherDeal = price.compareTo(BigDecimal.ZERO) <= 0 && StringUtils.hasText(offer.getCouponCode());
 
-        double discountPct = 0;
-        if (!voucherDeal && reference != null && reference.compareTo(BigDecimal.ZERO) > 0 && price.compareTo(BigDecimal.ZERO) > 0) {
-            discountPct = reference.subtract(price)
-                    .divide(reference, 4, RoundingMode.HALF_UP)
-                    .doubleValue() * 100;
-            discountPct = Math.max(0, Math.min(100, discountPct));
-        }
+        PromoInfo promoInfo = promoFor(offer, price, voucherDeal, allowHistory);
+        BigDecimal reference = promoInfo.reference() != null ? promoInfo.reference() : price;
+        double discountPct = promoInfo.discountPct();
 
         double interestMatch = interestMatch(offer.getProduct(), interests);
         boolean suspicious = !voucherDeal && ((trust.score() < 55 && discountPct > 35)
-                || (offer.getMerchant().isWireOnly() && discountPct > 25)
-                || offer.getMerchant().isBlacklisted());
+                || (merchant.isWireOnly() && discountPct > 25)
+                || merchant.isBlacklisted());
 
         double rawScore = voucherDeal
                 ? (0.55 * (trust.score() / 100.0) + 0.45 * interestMatch)
@@ -152,11 +170,12 @@ public class DealService {
 
         String explanation = aiAdvisor.explain(
                 offer.getProduct(),
-                offer.getMerchant().getName(),
+                merchant.getName(),
                 offer.getPrice(),
                 totalPrice,
                 reference,
                 discountPct,
+                promoInfo.type(),
                 trust,
                 suspicious,
                 flags
@@ -167,13 +186,17 @@ public class DealService {
                 offer.getProduct().getTitle(),
                 offer.getProduct().getBrand(),
                 offer.getProduct().getCategory(),
-                offer.getMerchant().getName(),
-                offer.getMerchant().getDomain(),
+                merchant.getName(),
+                merchant.getDomain(),
+                normCountry(merchant.getCountry()),
                 offer.getPrice(),
+                offer.getListPrice(),
                 offer.getShipping(),
                 totalPrice,
                 reference,
                 Math.round(discountPct * 10) / 10.0,
+                promoInfo.promo(),
+                promoInfo.type(),
                 trust.score(),
                 trust.level(),
                 dealScore,
@@ -187,19 +210,75 @@ public class DealService {
         );
     }
 
-    private BigDecimal referencePrice(Product product, BigDecimal fallback) {
-        List<PricePoint> points = pricePointRepository
-                .findByProductIdAndDateAfter(product.getId(), LocalDate.now().minusDays(90));
-
-        if (points.isEmpty()) {
-            return fallback;
+    /**
+     * Détermine si une offre est une vraie promotion :
+     * - prix barré (list_price) supérieur d'au moins 3 % au prix courant ;
+     * - baisse d'au moins 5 % face au prix habituel du même vendeur ;
+     * - code promo explicite.
+     *
+     * Un prix simplement compétitif face au marché n'est pas une promotion.
+     */
+    private PromoInfo promoFor(Offer offer, BigDecimal price, boolean voucherDeal, boolean allowHistory) {
+        if (voucherDeal) {
+            return new PromoInfo(true, "CODE_PROMO", null, 0);
         }
 
+        double listDiscount = discountPct(offer.getListPrice(), price);
+        if (listDiscount >= LIST_PRICE_MIN_DISCOUNT) {
+            return new PromoInfo(true, "PRIX_BARRE", offer.getListPrice(), listDiscount);
+        }
+
+        if (allowHistory) {
+            BigDecimal historyReference = historicalMedian(offer);
+            double historyDiscount = discountPct(historyReference, price);
+            if (historyDiscount >= HISTORY_MIN_DISCOUNT) {
+                return new PromoInfo(true, "BAISSE_PRIX", historyReference, historyDiscount);
+            }
+        }
+
+        if (StringUtils.hasText(offer.getCouponCode())) {
+            return new PromoInfo(true, "CODE_PROMO", null, 0);
+        }
+
+        return new PromoInfo(false, null, null, 0);
+    }
+
+    private double discountPct(BigDecimal reference, BigDecimal price) {
+        if (reference == null || price == null
+                || reference.compareTo(BigDecimal.ZERO) <= 0
+                || price.compareTo(BigDecimal.ZERO) <= 0
+                || reference.compareTo(price) <= 0) {
+            return 0;
+        }
+        return reference.subtract(price)
+                .divide(reference, 4, RoundingMode.HALF_UP)
+                .doubleValue() * 100;
+    }
+
+    /**
+     * Médiane des prix du même produit chez le même vendeur sur 30 jours,
+     * en excluant le relevé du jour (qui est le prix à évaluer).
+     */
+    private BigDecimal historicalMedian(Offer offer) {
+        if (offer.getMerchant() == null || offer.getProduct() == null) {
+            return null;
+        }
+        List<PricePoint> points = pricePointRepository
+                .findByProductIdAndMerchantIdAndDateAfter(
+                        offer.getProduct().getId(),
+                        offer.getMerchant().getId(),
+                        LocalDate.now().minusDays(30));
+        if (points == null) {
+            return null;
+        }
         List<BigDecimal> prices = points.stream()
+                .filter(p -> p.getDate() != null && p.getDate().isBefore(LocalDate.now()))
                 .map(PricePoint::getPrice)
                 .sorted()
                 .toList();
-
+        if (prices.size() < 2) {
+            return null;
+        }
         int middle = prices.size() / 2;
         if (prices.size() % 2 == 0) {
             return prices.get(middle - 1)
@@ -231,6 +310,22 @@ public class DealService {
         return 0.25;
     }
 
+    /** Normalise un pays (FR, France, fr-FR…) en code lisible à deux lettres. */
+    static String normCountry(String value) {
+        if (!StringUtils.hasText(value)) {
+            return null;
+        }
+        String v = value.trim().toUpperCase(Locale.ROOT).replace('_', ' ');
+        if (v.equals("FRANCE") || v.equals("FRENCH") || v.startsWith("FR")) return "FR";
+        if (v.equals("UNITED KINGDOM") || v.equals("UK") || v.startsWith("GB")) return "GB";
+        if (v.equals("GERMANY") || v.equals("ALLEMAGNE") || v.equals("GERMAN") || v.startsWith("DE")) return "DE";
+        if (v.equals("UNITED STATES") || v.equals("USA") || v.startsWith("US")) return "US";
+        if (v.equals("BELGIUM") || v.equals("BELGIQUE") || v.startsWith("BE")) return "BE";
+        if (v.equals("SPAIN") || v.equals("ESPAGNE") || v.startsWith("ES")) return "ES";
+        if (v.equals("ITALY") || v.equals("ITALIE") || v.startsWith("IT")) return "IT";
+        return v;
+    }
+
     private String detectCategory(String query) {
         if (query == null) {
             return null;
@@ -254,5 +349,8 @@ public class DealService {
             return "Sport";
         }
         return null;
+    }
+
+    private record PromoInfo(boolean promo, String type, BigDecimal reference, double discountPct) {
     }
 }

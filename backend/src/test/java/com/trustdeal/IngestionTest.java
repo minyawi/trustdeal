@@ -53,7 +53,7 @@ class IngestionTest {
         assertThat(run.getItemsUpdated()).isEqualTo(1);
         assertThat(run.getItemsSkipped()).isEqualTo(1);
 
-        mockMvc.perform(get("/api/deals").param("featured", "false").param("size", "100"))
+        mockMvc.perform(get("/api/deals").param("featured", "false").param("promo", "false").param("size", "100"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(16))
                 .andExpect(jsonPath("$.items[?(@.title == 'Enceinte Bluetooth JBL Charge 5')]").isNotEmpty())
@@ -66,7 +66,7 @@ class IngestionTest {
         assertThat(second.getItemsUpdated()).isEqualTo(3);
         assertThat(second.getItemsSkipped()).isEqualTo(1);
 
-        mockMvc.perform(get("/api/deals").param("featured", "false").param("size", "100"))
+        mockMvc.perform(get("/api/deals").param("featured", "false").param("promo", "false").param("size", "100"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(16));
 

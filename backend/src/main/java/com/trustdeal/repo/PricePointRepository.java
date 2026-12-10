@@ -12,6 +12,8 @@ public interface PricePointRepository extends JpaRepository<PricePoint, Long> {
 
     List<PricePoint> findByProductIdAndDateAfter(Long productId, LocalDate date);
 
+    List<PricePoint> findByProductIdAndMerchantIdAndDateAfter(Long productId, Long merchantId, LocalDate date);
+
     List<PricePoint> findByProductIdOrderByDateAsc(Long productId);
 
     Optional<PricePoint> findFirstByProductIdAndMerchantIdAndDate(Long productId,

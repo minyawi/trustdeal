@@ -116,6 +116,10 @@ public class OfferIngestionService {
         Map<String, Merchant> merchants = new HashMap<>();
         for (Merchant merchant : merchantRepository.findByDomainIn(sampleByDomain.keySet())) {
             merchants.put(merchant.getDomain(), merchant);
+            // Un marchand déjà connu et confirmé par un flux Awin devient vérifié.
+            if (isAwinSource(sourceId)) {
+                merchant.setVerified(true);
+            }
         }
 
         for (String gtin : gtins) {
@@ -157,6 +161,7 @@ public class OfferIngestionService {
             merchant.setHasCgv(rawMerchant != null && Boolean.TRUE.equals(rawMerchant.hasCgv()));
             merchant.setHasContactPage(rawMerchant != null && Boolean.TRUE.equals(rawMerchant.hasContactPage()));
             merchant.setIncidents((rawMerchant == null || rawMerchant.incidents() == null) ? 0 : rawMerchant.incidents());
+            merchant.setVerified(isAwinSource(sourceId));
             merchant.setDescription(
                     "Vendeur découvert via la source " + sourceId + ". Données à vérifier.");
             entityManager.persist(merchant);
@@ -205,6 +210,9 @@ public class OfferIngestionService {
 
             BigDecimal safePrice = raw.price() == null ? BigDecimal.ZERO : raw.price();
             offer.setPrice(safePrice.setScale(2, RoundingMode.HALF_UP));
+            offer.setListPrice(raw.listPrice() == null
+                    ? null
+                    : raw.listPrice().setScale(2, RoundingMode.HALF_UP));
             offer.setShipping(raw.shipping() == null
                     ? BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP)
                     : raw.shipping().setScale(2, RoundingMode.HALF_UP));
@@ -232,6 +240,10 @@ public class OfferIngestionService {
 
     private String offerKey(Long productId, Long merchantId) {
         return productId + ":" + merchantId;
+    }
+
+    private boolean isAwinSource(String sourceId) {
+        return sourceId != null && sourceId.toLowerCase(Locale.ROOT).contains("awin");
     }
 
     private String domainFor(RawOffer raw) {

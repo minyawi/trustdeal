@@ -23,11 +23,16 @@ public class DealController {
                               @RequestParam(required = false) Double minTrust,
                               @RequestParam(required = false) String q,
                               @RequestParam(required = false) Boolean featured,
+                              @RequestParam(required = false) Boolean promo,
+                              @RequestParam(required = false) String country,
                               @RequestParam(defaultValue = "0") int page,
                               @RequestParam(defaultValue = "20") int size) {
-        // Par défaut: afficher uniquement les deals sélectionnés (featured)
+        // Par défaut : deals mis en avant, promotions vérifiées, pays France.
         Boolean featuredOnly = (featured == null) ? Boolean.TRUE : featured;
-        return dealService.findDeals(category, maxPrice, minTrust, q, featuredOnly, page, size);
+        Boolean promoOnly = (promo == null) ? Boolean.TRUE : promo;
+        String countryFilter = (country == null || country.isBlank()) ? "FR" : country;
+        return dealService.findDeals(category, maxPrice, minTrust, q,
+                featuredOnly, promoOnly, countryFilter, page, size);
     }
 
     @GetMapping("/{id}")

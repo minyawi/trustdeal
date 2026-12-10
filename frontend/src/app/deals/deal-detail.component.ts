@@ -24,6 +24,9 @@ import { DealDetail } from '../models';
             <p>
               {{ d.deal.brand }} · {{ d.deal.category }} · vendu par
               <strong>{{ d.deal.merchantName }}</strong> ({{ d.deal.merchantDomain }})
+              @if (d.deal.country) {
+                · {{ countryLabel(d.deal.country) }}
+              }
             </p>
           </div>
           <span class="badge" [class]="'badge ' + trustClass(d.deal.trustLevel)">
@@ -38,9 +41,18 @@ import { DealDetail } from '../models';
                 <span class="price">{{ d.deal.price | number: '1.2-2' }} €</span>
                 @if (d.deal.discountPct > 0) {
                   <span class="price-old">{{ d.deal.referencePrice | number: '1.2-2' }} €</span>
-                  <span class="chip">-{{ d.deal.discountPct | number: '1.0-1' }} % vs médiane 90 j</span>
+                  <span class="chip">
+                    -{{ d.deal.discountPct | number: '1.0-1' }} %
+                    {{ d.deal.promoType === 'PRIX_BARRE' ? 'vs prix barré' : 'vs prix habituel' }}
+                  </span>
                 }
               </div>
+              @if (d.deal.promo) {
+                <div class="flags" style="margin-top: 10px">
+                  <span class="badge good">{{ promoLabel(d.deal) }}</span>
+                  <span class="flag">{{ countryLabel(d.deal.country) }}</span>
+                </div>
+              }
               <p class="small muted" style="margin: 6px 0 0">
                 Prix total {{ d.deal.totalPrice | number: '1.2-2' }} € (livraison
                 {{ d.deal.shipping | number: '1.2-2' }} € incluse)
@@ -73,7 +85,7 @@ import { DealDetail } from '../models';
 
               <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px">
                 <a class="btn" [href]="d.deal.url" target="_blank" rel="noopener">
-                  Voir l'offre (démo)
+                  Voir l'offre
                 </a>
                 <span class="btn btn-ghost" style="cursor: default">
                   Score deal {{ d.deal.dealScore | number: '1.0-1' }}/100
@@ -115,7 +127,8 @@ import { DealDetail } from '../models';
                 </svg>
               </div>
               <p class="small muted" style="margin: 8px 0 0">
-                Le prix de référence est la médiane des relevés, pas le prix barré affiché par le vendeur.
+                Le prix de référence est soit le prix barré du vendeur, soit son prix habituel :
+                aucune remise n'est inventée à partir du marché.
               </p>
             </section>
           </div>
@@ -238,6 +251,25 @@ export class DealDetailComponent {
     if (level === 'FAIBLE') return 'good';
     if (level === 'MOYEN') return 'warn';
     return 'bad';
+  }
+
+  promoLabel(deal: any): string {
+    if (deal.promoType === 'CODE_PROMO') return '🏷️ Code promo';
+    if (deal.promoType === 'PRIX_BARRE') return '✅ Prix barré vérifié';
+    if (deal.promoType === 'BAISSE_PRIX') return '✅ Baisse de prix réelle';
+    return '✅ Promo vérifiée';
+  }
+
+  countryLabel(country?: string | null): string {
+    if (!country) return 'Pays inconnu';
+    if (country === 'FR') return 'France';
+    if (country === 'GB') return 'Royaume-Uni';
+    if (country === 'DE') return 'Allemagne';
+    if (country === 'BE') return 'Belgique';
+    if (country === 'ES') return 'Espagne';
+    if (country === 'IT') return 'Italie';
+    if (country === 'US') return 'États-Unis';
+    return country;
   }
 
   barClass(score: number): string {

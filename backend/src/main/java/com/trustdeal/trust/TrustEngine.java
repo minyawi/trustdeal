@@ -14,7 +14,8 @@ import java.util.List;
  * Moteur de confiance explicable.
  *
  * Le score n'est pas une garantie : c'est une synthèse pondérée de signaux
- * vérifiables, accompagnée d'un niveau de confiance sur la donnée disponible.
+ * vérifiables. Une donnée manquante n'est pas traitée comme un mauvais signal :
+ * elle reçoit une note neutre et fait surtout baisser le niveau de confiance.
  */
 @Component
 public class TrustEngine {
@@ -23,80 +24,105 @@ public class TrustEngine {
         List<TrustSignalDto> signals = new ArrayList<>();
         List<String> flags = new ArrayList<>();
 
+        // Un profil « connu » contient au moins un fait vérifiable sur le vendeur.
+        // Il permet de distinguer « information absente » de « fait négatif avéré ».
+        boolean profileKnown = StringUtils.hasText(m.getLegalName())
+                || m.getDomainCreatedAt() != null
+                || m.getRating() > 0
+                || m.getReviewCount() > 0
+                || m.isAcceptsCard()
+                || m.isAcceptsPaypal()
+                || m.isWireOnly();
+
+        // 1. Identité légale — 20 %
         boolean legal = StringUtils.hasText(m.getLegalName()) && StringUtils.hasText(m.getSiren());
-        signals.add(new TrustSignalDto(
-                "Identité légale",
-                legal ? 1.0 : 0.05,
-                20,
-                legal ? "SIREN " + m.getSiren() : "Entité légale non identifiable"
-        ));
-        if (!legal) {
+        if (legal) {
+            signals.add(new TrustSignalDto("Identité légale", 1.0, 20,
+                    "SIREN " + m.getSiren() + " vérifié"));
+        } else if (profileKnown) {
+            signals.add(new TrustSignalDto("Identité légale", 0.1, 20,
+                    "Entité légale non identifiable"));
             flags.add("Entité légale non identifiable");
+        } else {
+            signals.add(new TrustSignalDto("Identité légale", 0.5, 20,
+                    "Information indisponible — score neutre"));
         }
 
-        double domainScore = domainScore(m.getDomainCreatedAt());
-        signals.add(new TrustSignalDto(
-                "Ancienneté du domaine",
-                domainScore,
-                15,
-                m.getDomainCreatedAt() == null
-                        ? "Date de création inconnue"
-                        : "Domaine créé le " + m.getDomainCreatedAt()
-        ));
-        if (m.getDomainCreatedAt() != null
-                && ChronoUnit.MONTHS.between(m.getDomainCreatedAt(), LocalDate.now()) < 12) {
-            flags.add("Domaine récent (moins d'un an)");
+        // 2. Ancienneté du domaine — 10 %
+        if (m.getDomainCreatedAt() == null) {
+            signals.add(new TrustSignalDto("Ancienneté du domaine", 0.5, 10,
+                    "Date de création inconnue — score neutre"));
+        } else {
+            signals.add(new TrustSignalDto("Ancienneté du domaine",
+                    domainScore(m.getDomainCreatedAt()), 10,
+                    "Domaine créé le " + m.getDomainCreatedAt()));
+            if (ChronoUnit.MONTHS.between(m.getDomainCreatedAt(), LocalDate.now()) < 12) {
+                flags.add("Domaine récent (moins d'un an)");
+            }
         }
 
-        double reputation = reputationScore(m);
-        signals.add(new TrustSignalDto(
-                "Réputation",
-                reputation,
-                25,
-                String.format("Note %.1f/5 sur %d avis", m.getRating(), m.getReviewCount())
-        ));
-        if (m.getRating() < 3.0) {
-            flags.add("Note client faible");
+        // 3. Réputation — 20 %
+        if (m.getReviewCount() <= 0) {
+            signals.add(new TrustSignalDto("Réputation", 0.5, 20,
+                    "Aucun avis vérifié — score neutre"));
+        } else {
+            signals.add(new TrustSignalDto("Réputation", reputationScore(m), 20,
+                    String.format("Note %.1f/5 sur %d avis", m.getRating(), m.getReviewCount())));
+            if (m.getRating() < 3.0) {
+                flags.add("Note client faible");
+            }
         }
 
-        double payment = paymentScore(m);
-        signals.add(new TrustSignalDto(
-                "Paiement et remboursement",
-                payment,
-                15,
-                m.isWireOnly() ? "Virement uniquement" : (m.isAcceptsPaypal() ? "Carte + PayPal" : "Carte bancaire")
-        ));
-        if (m.isWireOnly()) {
-            flags.add("Paiement par virement uniquement");
+        // 4. Paiement et remboursement — 15 %
+        boolean paymentKnown = m.isAcceptsCard() || m.isAcceptsPaypal() || m.isWireOnly();
+        if (!paymentKnown) {
+            signals.add(new TrustSignalDto("Paiement et remboursement", 0.5, 15,
+                    "Moyens de paiement non renseignés — score neutre"));
+        } else {
+            signals.add(new TrustSignalDto("Paiement et remboursement", paymentScore(m), 15,
+                    m.isWireOnly() ? "Virement uniquement"
+                            : (m.isAcceptsPaypal() ? "Carte + PayPal" : "Carte bancaire")));
+            if (m.isWireOnly()) {
+                flags.add("Paiement par virement uniquement");
+            }
         }
 
-        double policy = policyScore(m);
-        signals.add(new TrustSignalDto(
-                "Politiques de vente",
-                policy,
-                15,
-                String.format("Retours %d j, CGV %s, contact %s",
-                        m.getReturnDays(),
-                        m.isHasCgv() ? "présentes" : "absentes",
-                        m.isHasContactPage() ? "disponible" : "absent")
-        ));
-        if (!m.isHasCgv()) {
-            flags.add("CGV absentes");
+        // 5. Politiques de vente — 10 %
+        boolean policyKnown = profileKnown || m.isHasCgv() || m.isHasContactPage() || m.getReturnDays() > 0;
+        if (!policyKnown) {
+            signals.add(new TrustSignalDto("Politiques de vente", 0.5, 10,
+                    "Conditions non renseignées — score neutre"));
+        } else {
+            signals.add(new TrustSignalDto("Politiques de vente", policyScore(m), 10,
+                    String.format("Retours %d j, CGV %s, contact %s",
+                            m.getReturnDays(),
+                            m.isHasCgv() ? "présentes" : "absentes",
+                            m.isHasContactPage() ? "disponible" : "absent")));
+            if (!m.isHasCgv()) {
+                flags.add("CGV absentes");
+            }
         }
 
-        double incidentScore = incidentScore(m.getIncidents());
-        signals.add(new TrustSignalDto(
-                "Litiges et incidents",
-                incidentScore,
-                10,
-                m.getIncidents() + " incident(s) signalé(s)"
-        ));
+        // 6. Litiges et incidents — 10 %
+        signals.add(new TrustSignalDto("Litiges et incidents", incidentScore(m.getIncidents()), 10,
+                m.getIncidents() <= 0
+                        ? "Aucun incident signalé"
+                        : m.getIncidents() + " incident(s) signalé(s)"));
         if (m.getIncidents() >= 3) {
             flags.add("Litiges signalés");
         }
         if (m.isBlacklisted()) {
             flags.add("Vendeur blacklisté");
         }
+
+        // 7. Vérification réseau affilié — 15 %
+        // Un marchand actif sur un réseau comme Awin est un fait vérifiable positif.
+        // L'absence de cette information reste neutre, elle n'est pas une sanction.
+        signals.add(new TrustSignalDto("Vérification réseau",
+                m.isVerified() ? 1.0 : 0.5, 15,
+                m.isVerified()
+                        ? "Marchand affilié actif vérifié (Awin)"
+                        : "Vérification réseau non disponible — score neutre"));
 
         double weighted = signals.stream()
                 .mapToDouble(s -> s.score() * s.weight())
@@ -123,7 +149,7 @@ public class TrustEngine {
 
     private double domainScore(LocalDate createdAt) {
         if (createdAt == null) {
-            return 0.1;
+            return 0.5;
         }
         long months = ChronoUnit.MONTHS.between(createdAt, LocalDate.now());
         if (months >= 60) return 1.0;
@@ -144,7 +170,7 @@ public class TrustEngine {
         if (m.isAcceptsCard() && m.isAcceptsPaypal()) return 1.0;
         if (m.isAcceptsCard()) return 0.8;
         if (m.isAcceptsPaypal()) return 0.65;
-        return 0.2;
+        return 0.5;
     }
 
     private double policyScore(Merchant m) {
@@ -155,7 +181,7 @@ public class TrustEngine {
     }
 
     private double incidentScore(int incidents) {
-        if (incidents <= 0) return 1.0;
+        if (incidents <= 0) return 0.8; // neutre-positif : aucune plainte connue
         if (incidents <= 2) return 0.7;
         if (incidents <= 5) return 0.4;
         return 0.1;
@@ -163,10 +189,11 @@ public class TrustEngine {
 
     private double confidenceScore(Merchant m) {
         double coverage = 0;
-        if (StringUtils.hasText(m.getLegalName())) coverage += 0.25;
-        if (m.getDomainCreatedAt() != null) coverage += 0.25;
-        if (m.getReviewCount() > 0) coverage += 0.25;
-        if (m.isHasCgv() && m.isHasContactPage()) coverage += 0.25;
+        if (StringUtils.hasText(m.getLegalName()) && StringUtils.hasText(m.getSiren())) coverage += 0.2;
+        if (m.getDomainCreatedAt() != null) coverage += 0.2;
+        if (m.getReviewCount() > 0) coverage += 0.2;
+        if (m.isHasCgv() && m.isHasContactPage()) coverage += 0.2;
+        if (m.isVerified()) coverage += 0.2;
         return coverage;
     }
 

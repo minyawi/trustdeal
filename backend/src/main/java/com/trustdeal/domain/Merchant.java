@@ -33,6 +33,8 @@ public class Merchant {
     private boolean hasContactPage;
     private boolean blacklisted;
     private int incidents;
+    /** Marchand confirmé par un réseau affilié actif (ex. Awin). */
+    private boolean verified;
 
     @Column(length = 1000)
     private String description;

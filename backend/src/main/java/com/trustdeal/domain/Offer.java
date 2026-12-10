@@ -25,6 +25,8 @@ public class Offer {
     private Merchant merchant;
 
     private BigDecimal price;
+    /** Prix de référence affiché par le vendeur (prix barré / prix conseillé). */
+    private BigDecimal listPrice;
     private BigDecimal shipping;
     private String currency;
     private String url;

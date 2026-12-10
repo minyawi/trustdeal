@@ -81,6 +81,9 @@ public class AwinFeedListConnector implements OfferConnector {
         feed.setHasHeader(true);
         feed.setCurrency("EUR");
         feed.setMapping(detectMapping(content));
+        if (entry.primaryRegion() != null && !entry.primaryRegion().isBlank()) {
+            feed.getMerchant().setCountry(entry.primaryRegion().trim());
+        }
         return feed;
     }
 
@@ -106,12 +109,15 @@ public class AwinFeedListConnector implements OfferConnector {
                     Map.entry("category", "product_type"),
                     Map.entry("description", "description"),
                     Map.entry("price", "price"),
+                    Map.entry("listPrice", "price"),
+                    Map.entry("salePrice", "sale_price"),
                     Map.entry("shipping", "shipping"),
                     Map.entry("currency", "currency"),
                     Map.entry("url", "aw_deep_link"),
                     Map.entry("inStock", "availability"),
                     Map.entry("merchantName", "advertiser_name"),
-                    Map.entry("merchantDomain", "merchant_deep_link")
+                    Map.entry("merchantDomain", "link"),
+                    Map.entry("imageUrl", "image_link")
             );
         }
         // Format Awin "create-a-feed" classique
@@ -123,6 +129,7 @@ public class AwinFeedListConnector implements OfferConnector {
                 Map.entry("category", "merchant_category"),
                 Map.entry("description", "description"),
                 Map.entry("price", "search_price"),
+                Map.entry("listPrice", "rrp_price"),
                 Map.entry("shipping", "delivery_cost"),
                 Map.entry("currency", "currency"),
                 Map.entry("url", "aw_deep_link"),

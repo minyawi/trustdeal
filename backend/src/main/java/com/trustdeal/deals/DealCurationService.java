@@ -56,10 +56,12 @@ public class DealCurationService {
             int kept = 0;
             for (Offer o : ranked) {
                 if (kept >= 5) break; // max 5 par marchand (simple et sûr)
+                boolean promo = isPromo(o);
                 String cat = o.getProduct() != null && o.getProduct().getCategory() != null
                         ? o.getProduct().getCategory().toLowerCase(Locale.ROOT) : "divers";
                 int catCount = perCategory.getOrDefault(cat, 0);
-                if (catCount >= 2) continue; // max 2 par catégorie
+                // Les vraies promos sont rares : on ne les limite pas à 2 par catégorie.
+                if (!promo && catCount >= 2) continue;
                 featuredIds.add(o.getId());
                 perCategory.put(cat, catCount + 1);
                 kept++;
@@ -91,6 +93,11 @@ public class DealCurationService {
     private double score(Offer o) {
         double s = 0;
         if (o.getCouponCode() != null && !o.getCouponCode().isBlank()) s += 40;
+        double discount = listDiscount(o);
+        if (discount >= 3.0) {
+            // Priorité aux promos, et d'autant plus que la remise est forte.
+            s += 35 + Math.min(discount, 50) * 1.5;
+        }
         if (o.getImageUrl() != null && !o.getImageUrl().isBlank()) s += 10;
         if (o.isInStock()) s += 5;
         BigDecimal price = o.getPrice() == null ? BigDecimal.ZERO : o.getPrice();
@@ -101,6 +108,25 @@ public class DealCurationService {
         // titre propre
         if (o.getProduct() != null && o.getProduct().getTitle() != null && o.getProduct().getTitle().length() > 10) s += 5;
         return s;
+    }
+
+    /** Vraie promo : code promo ou prix barré au moins 3 % au-dessus du prix courant. */
+    private boolean isPromo(Offer o) {
+        return (o.getCouponCode() != null && !o.getCouponCode().isBlank())
+                || listDiscount(o) >= 3.0;
+    }
+
+    private double listDiscount(Offer o) {
+        BigDecimal price = o.getPrice();
+        BigDecimal list = o.getListPrice();
+        if (price == null || list == null
+                || price.compareTo(BigDecimal.ZERO) <= 0
+                || list.compareTo(price) <= 0) {
+            return 0;
+        }
+        return list.subtract(price)
+                .divide(list, 4, java.math.RoundingMode.HALF_UP)
+                .doubleValue() * 100;
     }
 
     private String normalize(String v) {

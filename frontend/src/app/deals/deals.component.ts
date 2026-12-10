@@ -14,17 +14,17 @@ import { Deal } from '../models';
       <section class="hero">
         <div>
           <span class="eyebrow">Moteur de confiance explicable</span>
-          <h1>Les bons plans, <span>sans les pièges.</span></h1>
+          <h1>Les vraies promos, <span>sans les pièges.</span></h1>
           <p>
-            TrustDeal compare chaque offre au prix médian des 90 derniers jours, vérifie
-            l'identité et la réputation du vendeur, puis vous explique pourquoi une offre
-            est intéressante — ou suspecte.
+            TrustDeal vérifie la réalité de la remise (prix barré, code promo, baisse
+            réelle face au prix habituel du vendeur), contrôle la confiance du marchand
+            et vous explique pourquoi une offre est intéressante — ou suspecte.
           </p>
         </div>
         <aside class="hero-side">
           <div class="hero-stat">
             <strong>{{ total() }}</strong>
-            <span>offres analysées</span>
+            <span>promos vérifiées</span>
           </div>
           <div class="hero-stat">
             <strong>{{ safeCount() }}</strong>
@@ -92,6 +92,32 @@ import { Deal } from '../models';
           </select>
         </div>
 
+        <div class="field">
+          <label for="country">Pays</label>
+          <select
+            id="country"
+            class="select"
+            [ngModel]="country()"
+            (ngModelChange)="country.set($event)"
+          >
+            <option value="FR">France</option>
+            <option value="ALL">Tous les pays</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="promo">Type d'offres</label>
+          <select
+            id="promo"
+            class="select"
+            [ngModel]="promoOnly()"
+            (ngModelChange)="promoOnly.set($event)"
+          >
+            <option [ngValue]="true">Promos vérifiées</option>
+            <option [ngValue]="false">Tout le catalogue</option>
+          </select>
+        </div>
+
         <button class="btn" type="button" (click)="load(0)" [disabled]="loading()">
           {{ loading() ? 'Analyse…' : 'Filtrer' }}
         </button>
@@ -99,9 +125,10 @@ import { Deal } from '../models';
 
       <div class="section-head">
         <div>
-          <h2>Classement des bons plans</h2>
+          <h2>{{ promoOnly() ? 'Promotions vérifiées' : 'Catalogue complet' }}</h2>
           <p>
             Score = remise réelle + confiance vendeur + correspondance avec vos intérêts.
+            Une remise n'est retenue que si elle est prouvée (prix barré, code promo ou baisse réelle).
             @if (sources().length > 0) {
               · Sources actives : {{ sources().join(', ') }}
             }
@@ -120,7 +147,19 @@ import { Deal } from '../models';
       } @else if (loading()) {
         <div class="empty">Analyse des offres et vérification des vendeurs…</div>
       } @else if (deals().length === 0) {
-        <div class="empty">Aucune offre ne correspond à ces filtres. Élargissez le budget ou la catégorie.</div>
+        <div class="empty">
+          @if (promoOnly()) {
+            Aucune promotion vérifiée pour le moment. Les prix sont relevés chaque jour :
+            une offre apparaîtra ici dès qu'une remise réelle sera détectée.
+            <div style="margin-top: 12px">
+              <button class="btn btn-ghost" type="button" (click)="showCatalog()">
+                Voir tout le catalogue
+              </button>
+            </div>
+          } @else {
+            Aucune offre ne correspond à ces filtres. Élargissez le budget ou la catégorie.
+          }
+        </div>
       } @else {
         <div class="deals-grid">
           @for (deal of deals(); track deal.offerId) {
@@ -155,6 +194,18 @@ import { Deal } from '../models';
                   Confiance {{ deal.trustLevel | lowercase }}
                 </span>
               </div>
+
+              @if (deal.promo) {
+                <div class="flags" style="margin-bottom: 8px">
+                  <span class="badge good">{{ promoLabel(deal) }}</span>
+                  <span class="flag">
+                    {{ countryLabel(deal.country) }}
+                    @if (deal.promoType === 'PRIX_BARRE') { · prix barré vérifié }
+                    @if (deal.promoType === 'BAISSE_PRIX') { · baisse réelle }
+                    @if (deal.promoType === 'CODE_PROMO') { · code promo }
+                  </span>
+                </div>
+              }
 
               <div class="price-row">
                 <span class="price">{{ deal.price | number: '1.2-2' }} €</span>
@@ -212,6 +263,8 @@ export class DealsComponent {
   readonly category = signal('');
   readonly maxPrice = signal<number | null>(null);
   readonly minTrust = signal<string>('');
+  readonly country = signal<string>('FR');
+  readonly promoOnly = signal<boolean>(true);
 
   readonly syncing = signal(false);
   readonly syncMessage = signal<string | null>(null);
@@ -250,6 +303,8 @@ export class DealsComponent {
         category: this.category() || undefined,
         maxPrice: this.maxPrice() != null && this.maxPrice()! > 0 ? this.maxPrice() : null,
         minTrust: this.minTrust() ? Number(this.minTrust()) : null,
+        promoOnly: this.promoOnly(),
+        country: this.country(),
         page,
         size: this.pageSize,
       })
@@ -279,8 +334,34 @@ export class DealsComponent {
     this.category.set('');
     this.maxPrice.set(null);
     this.minTrust.set('');
+    this.country.set('FR');
+    this.promoOnly.set(true);
     this.syncMessage.set(null);
     this.load();
+  }
+
+  showCatalog(): void {
+    this.promoOnly.set(false);
+    this.load(0);
+  }
+
+  promoLabel(deal: Deal): string {
+    if (deal.promoType === 'CODE_PROMO') return '🏷️ Code promo';
+    if (deal.promoType === 'PRIX_BARRE') return '✅ Prix barré';
+    if (deal.promoType === 'BAISSE_PRIX') return '✅ Baisse de prix';
+    return '✅ Promo vérifiée';
+  }
+
+  countryLabel(country?: string | null): string {
+    if (!country) return 'Pays inconnu';
+    if (country === 'FR') return 'France';
+    if (country === 'GB') return 'Royaume-Uni';
+    if (country === 'DE') return 'Allemagne';
+    if (country === 'BE') return 'Belgique';
+    if (country === 'ES') return 'Espagne';
+    if (country === 'IT') return 'Italie';
+    if (country === 'US') return 'États-Unis';
+    return country;
   }
 
   sync(): void {
