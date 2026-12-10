@@ -7,3 +7,5 @@ databaseChangeLog:
       file: db/changelog/003-offer-list-price-merchant-verified.sql
   - include:
       file: db/changelog/004-offer-hot-level.sql
+  - include:
+      file: db/changelog/005-reference-merchants-categories.sql

@@ -253,7 +253,23 @@ import { Deal } from '../models';
 export class DealsComponent {
   private readonly api = inject(ApiService);
 
-  readonly categories = ['High-Tech', 'Gaming', 'Maison', 'Livres', 'Sport'];
+  readonly categories = [
+    'High-Tech',
+    'Gaming',
+    'Maison',
+    'Mode',
+    'Beauté & Santé',
+    'Alimentation',
+    'Sport',
+    'Voyage',
+    'Auto',
+    'Culture & Loisirs',
+    'Enfants',
+    'Animaux',
+    'Jardin & Bricolage',
+    'Services',
+    'Divers'
+  ];
 
   readonly deals = signal<Deal[]>([]);
   readonly loading = signal(false);

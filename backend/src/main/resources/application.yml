@@ -59,7 +59,9 @@ trustdeal:
       locale: ${GOOGLE_DEALS_LOCALE:fr}
       tbs: ${GOOGLE_DEALS_TBS:qdr:w}
       queries:
-        - "smartphone promo vente flash -40% ajouter au panier site:amazon.fr OR site:cdiscount.com OR site:fnac.com OR site:darty.com OR site:boulanger.com"
+        - "smartphone promotion"
+        - "aspirateur robot promotion"
+        - "baskets sneakers promo"
     amazon:
       # Deals Amazon via SerpApi (engine=amazon). 1 requête = 1 appel.
       enabled: ${AMAZON_DEALS_ENABLED:false}
@@ -68,6 +70,8 @@ trustdeal:
       max-results-per-query: ${AMAZON_DEALS_MAX_RESULTS:10}
       queries:
         - "smartphone promo"
+        - "aspirateur robot promo"
+        - "chaussures baskets promo"
   ai:
     # Laissez vide pour utiliser le moteur d'explication local (aucune clé requise).
     api-key: ${OPENAI_API_KEY:}
