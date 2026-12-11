@@ -422,11 +422,13 @@ public class GoogleDealsConnector implements OfferConnector {
     }
 
     private String dedupeKey(RawOffer o) {
-        String title = o.title() == null ? "" : o.title().toLowerCase(Locale.ROOT)
-                .replaceAll("[^a-z0-9àâçéèêëîïôûùüÿñæœ ]", " ")
-                .replaceAll("\\s+", " ")
-                .trim();
-        if (title.length() > 60) title = title.substring(0, 60);
+        String title = o.title() == null ? "" : o.title().toLowerCase(Locale.ROOT);
+        title = title.replaceAll("\\+.*$", " ");
+        title = title.replaceAll("\\b(avec|bundle|pack|kit|lot de|version|nouvelle génération|nouvelle generation)\\b.*$", " ");
+        title = title.replaceAll("\\b(noir|blanc|bleu|rouge|vert|gris|graphite|glacier|anthracite|silver|gold|midnight|starlight)\\b", " ");
+        title = title.replaceAll("\\([^)]*\\)", " ");
+        title = title.replaceAll("[^a-z0-9àâçéèêëîïôûùüÿñæœ ]", " ").replaceAll("\\s+", " ").trim();
+        if (title.length() > 45) title = title.substring(0, 45);
         String merchant = o.merchant() == null ? "" : String.valueOf(o.merchant().domain());
         return merchant + "|" + title;
     }

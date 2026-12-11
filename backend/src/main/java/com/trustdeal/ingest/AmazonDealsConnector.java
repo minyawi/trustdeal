@@ -164,10 +164,15 @@ public class AmazonDealsConnector implements OfferConnector {
 
     private String classifyCategory(String text) {
         String t = text == null ? "" : text.toLowerCase(Locale.ROOT);
-        if (containsAny(t, "smartphone", "iphone", "samsung", "ecouteur", "casque", "pc", "ordinateur", "tv", "écran", "ecran", "tablette", "montre", "console", "ssd")) return "High-Tech";
-        if (containsAny(t, "aspirateur", "robot", "cafe", "cafetière", "airfryer", "cuisine", "matelas", "lampe", "électroménager")) return "Maison";
-        if (containsAny(t, "basket", "sneaker", "nike", "adidas", "manteau", "veste", "chaussure", "sac", "vêtement")) return "Mode";
-        if (containsAny(t, "valise", "bagage", "voyage", "adaptateur")) return "Voyage";
+        if (containsAny(t, "smartphone", "iphone", "samsung", "ecouteur", "casque", "pc", "ordinateur", "tv", "écran", "ecran", "tablette", "montre", "console", "ssd", "echo", "alexa", "enceinte", "camera", "caméra", "drone", "imprimante")) return "High-Tech";
+        if (containsAny(t, "aspirateur", "robot", "cafe", "cafetière", "airfryer", "cuisine", "matelas", "lampe", "électroménager", "friteuse", "lave", "four", "micro-ondes", "réfrigérateur", "climatiseur", "ventilateur")) return "Maison";
+        if (containsAny(t, "basket", "sneaker", "nike", "adidas", "manteau", "veste", "chaussure", "sac", "vêtement", "jean", "robe", "legging", "t-shirt")) return "Mode";
+        if (containsAny(t, "parfum", "crème", "serum", "sérum", "maquillage", "rasoir", "hyaluron")) return "Beauté & Santé";
+        if (containsAny(t, "vélo", "running", "fitness", "musculation", "sport", "tapis de course")) return "Sport";
+        if (containsAny(t, "valise", "bagage", "voyage")) return "Voyage";
+        if (containsAny(t, "jouet", "lego", "poupon", "bébé", "couches")) return "Enfants";
+        if (containsAny(t, "croquette", "chien", "chat", "animal")) return "Animaux";
+        if (containsAny(t, "jardin", "tondeuse", "perceuse", "bricolage", "outil")) return "Jardin & Bricolage";
         return "Divers";
     }
 
@@ -261,12 +266,14 @@ public class AmazonDealsConnector implements OfferConnector {
     }
 
     private String dedupeKey(RawOffer o) {
-        String title = o.title() == null ? "" : o.title().toLowerCase(Locale.ROOT)
-                .replaceAll("[^a-z0-9àâçéèêëîïôûùüÿñæœ ]", " ")
-                .replaceAll("\\s+", " ")
-                .trim();
-        // garde les ~60 premiers chars pour fusionner variantes couleur/taille
-        if (title.length() > 60) title = title.substring(0, 60);
+        String title = o.title() == null ? "" : o.title().toLowerCase(Locale.ROOT);
+        // supprime variantes bundle/couleur pour fusionner le même produit
+        title = title.replaceAll("\\+.*$", " ");
+        title = title.replaceAll("\\b(avec|bundle|pack|kit|lot de|version|nouvelle génération|nouvelle generation)\\b.*$", " ");
+        title = title.replaceAll("\\b(noir|blanc|bleu|rouge|vert|gris|graphite|glacier|anthracite|silver|gold|midnight|starlight)\\b", " ");
+        title = title.replaceAll("\\([^)]*\\)", " ");
+        title = title.replaceAll("[^a-z0-9àâçéèêëîïôûùüÿñæœ ]", " ").replaceAll("\\s+", " ").trim();
+        if (title.length() > 45) title = title.substring(0, 45);
         String merchant = o.merchant() == null ? "" : String.valueOf(o.merchant().domain());
         return merchant + "|" + title;
     }
