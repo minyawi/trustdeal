@@ -365,6 +365,7 @@ export class DealsComponent {
         minTrust: this.minTrust() ? Number(this.minTrust()) : null,
         promoOnly: this.promoOnly(),
         country: this.country(),
+        interestId: this.selectedInterest(),
         page,
         size: this.pageSize,
       })

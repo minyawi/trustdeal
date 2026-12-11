@@ -30,6 +30,7 @@ export interface DealFilters {
   q?: string;
   promoOnly?: boolean;
   country?: string;
+  interestId?: number | null;
   page?: number;
   size?: number;
 }
@@ -70,6 +71,7 @@ export class ApiService {
     if (filters.q) params = params.set('q', filters.q);
     params = params.set('promo', String(filters.promoOnly ?? true));
     params = params.set('country', filters.country ?? 'FR');
+    if (filters.interestId != null) params = params.set('interestId', filters.interestId);
     params = params.set('page', page).set('size', size);
     return this.http.get<PageResponse<Deal>>(`${this.base}/deals`, { params });
   }

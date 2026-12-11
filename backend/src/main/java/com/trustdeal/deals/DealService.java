@@ -52,11 +52,15 @@ public class DealService {
         this.aiAdvisor = aiAdvisor;
     }
 
-    @Cacheable(cacheNames = "deals", key = "T(java.util.Objects).hash(#category, #maxPrice, #minTrust, #q, #featuredOnly, #promoOnly, #country, #page, #size)")
+    @Cacheable(cacheNames = "deals", key = "T(java.util.Objects).hash(#category, #maxPrice, #minTrust, #q, #featuredOnly, #promoOnly, #country, #interestId, #page, #size)")
     public PageResponse<DealDto> findDeals(String category, BigDecimal maxPrice, Double minTrust, String q,
                                            Boolean featuredOnly, Boolean promoOnly, String country,
-                                           int page, int size) {
+                                           Long interestId, int page, int size) {
         List<UserInterest> interests = interestRepository.findByUserIdAndActiveTrue("demo");
+        UserInterest selectedInterest = null;
+        if (interestId != null) {
+            selectedInterest = interests.stream().filter(i -> interestId.equals(i.getId())).findFirst().orElse(null);
+        }
         int safePage = Math.max(0, page);
         int safeSize = Math.min(Math.max(1, size), 100);
 
@@ -68,6 +72,7 @@ public class DealService {
         // On ne le fait que sur un ensemble raisonnable (offres mises en avant).
         boolean allowHistory = candidates.size() <= 1000;
 
+        final UserInterest selected = selectedInterest;
         List<DealDto> all = candidates.stream()
                 .map(o -> toDeal(o, interests, allowHistory))
                 .filter(d -> {
@@ -93,6 +98,9 @@ public class DealService {
                         if (!haystack.contains(q.toLowerCase())) {
                             return false;
                         }
+                    }
+                    if (selected != null && !matchesInterest(d, selected)) {
+                        return false;
                     }
                     return true;
                 })
@@ -126,7 +134,7 @@ public class DealService {
 
     public List<DealDto> recommend(String query, BigDecimal maxPrice) {
         String category = detectCategory(query);
-        return findDeals(category, maxPrice, 0.0, null, false, false, "FR", 0, 20).items();
+        return findDeals(category, maxPrice, 0.0, null, false, false, "FR", null, 0, 20).items();
     }
 
     private DealDto toDeal(Offer offer, List<UserInterest> interests, boolean allowHistory) {
@@ -353,5 +361,21 @@ public class DealService {
     }
 
     private record PromoInfo(boolean promo, String type, BigDecimal reference, double discountPct) {
+    }
+
+    private boolean matchesInterest(DealDto d, UserInterest i) {
+        if (i == null) return true;
+        if (i.getMaxPrice() != null && d.totalPrice().compareTo(i.getMaxPrice()) > 0) return false;
+        String value = i.getValue() == null ? "" : i.getValue().trim().toLowerCase(Locale.ROOT);
+        if (value.isBlank()) return true;
+        return switch (i.getType()) {
+            case "CATEGORY" -> d.category() != null && d.category().equalsIgnoreCase(i.getValue());
+            case "BRAND" -> d.brand() != null && d.brand().toLowerCase(Locale.ROOT).contains(value);
+            case "KEYWORD" -> {
+                String hay = ((d.title() == null ? "" : d.title()) + " " + (d.brand() == null ? "" : d.brand()) + " " + (d.category() == null ? "" : d.category())).toLowerCase(Locale.ROOT);
+                yield hay.contains(value);
+            }
+            default -> true;
+        };
     }
 }

@@ -25,6 +25,7 @@ public class DealController {
                               @RequestParam(required = false) Boolean featured,
                               @RequestParam(required = false) Boolean promo,
                               @RequestParam(required = false) String country,
+                              @RequestParam(required = false) Long interestId,
                               @RequestParam(defaultValue = "0") int page,
                               @RequestParam(defaultValue = "20") int size) {
         // Par défaut : deals mis en avant, promotions vérifiées, pays France.
@@ -32,7 +33,7 @@ public class DealController {
         Boolean promoOnly = (promo == null) ? Boolean.TRUE : promo;
         String countryFilter = (country == null || country.isBlank()) ? "FR" : country;
         return dealService.findDeals(category, maxPrice, minTrust, q,
-                featuredOnly, promoOnly, countryFilter, page, size);
+                featuredOnly, promoOnly, countryFilter, interestId, page, size);
     }
 
     @GetMapping("/{id}")
