@@ -39,9 +39,9 @@ trustdeal:
   seed:
     enabled: false
   ingestion:
-    # Collecte planifiée désactivée par défaut en démo (déclenchable via POST /api/ingestion/run).
-    scheduled-enabled: false
-    cron: "0 0 */6 * * *"
+    # Batch automatique (2 fois/jour par défaut). Désactivable via env.
+    scheduled-enabled: ${INGESTION_SCHEDULED_ENABLED:true}
+    cron: ${INGESTION_CRON:0 0 8,20 * * *}
     demo-feed-enabled: ${DEMO_FEED_ENABLED:false}
     demo-feed: classpath:feeds/demo-affiliate.json
   sources:
@@ -59,7 +59,12 @@ trustdeal:
       locale: ${GOOGLE_DEALS_LOCALE:fr}
       tbs: ${GOOGLE_DEALS_TBS:qdr:w}
       queries:
-        - "promotion électronique cuisine maison sport beauté mode jardin"
+        - "promotion high-tech smartphone ordinateur TV"
+        - "promotion maison cuisine électroménager aspirateur"
+        - "promotion mode chaussures vêtements"
+        - "promotion beauté santé"
+        - "promotion sport loisirs"
+        - "promotion alimentation courses"
     amazon:
       # Deals Amazon via SerpApi (engine=amazon). 1 requête = 1 appel.
       enabled: ${AMAZON_DEALS_ENABLED:false}
@@ -67,7 +72,8 @@ trustdeal:
       domain: ${AMAZON_DEALS_DOMAIN:amazon.fr}
       max-results-per-query: ${AMAZON_DEALS_MAX_RESULTS:20}
       queries:
-        - "promotion électronique cuisine maison sport beauté mode jardin"
+        - "deal promotion high-tech maison"
+        - "deal promotion mode beauté sport"
   ai:
     # Laissez vide pour utiliser le moteur d'explication local (aucune clé requise).
     api-key: ${OPENAI_API_KEY:}

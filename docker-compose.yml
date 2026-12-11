@@ -34,6 +34,8 @@ services:
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
       # SerpApi / Google (optionnel) - NE PAS commiter la clé
+      INGESTION_SCHEDULED_ENABLED: ${INGESTION_SCHEDULED_ENABLED:-true}
+      INGESTION_CRON: ${INGESTION_CRON:-0 0 8,20 * * *}
       GOOGLE_DEALS_ENABLED: ${GOOGLE_DEALS_ENABLED:-false}
       GOOGLE_DEALS_PROVIDER: ${GOOGLE_DEALS_PROVIDER:-serpapi}
       GOOGLE_DEALS_ENGINE: ${GOOGLE_DEALS_ENGINE:-google_shopping}
