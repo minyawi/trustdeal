@@ -55,14 +55,16 @@ public class AmazonDealsConnector implements OfferConnector {
             try {
                 List<RawOffer> found = search(query.trim(), apiKey);
                 for (RawOffer o : found) {
-                    if (seen.add(o.url() + "|" + o.title())) offers.add(o);
+                    if (!isRealPromo(o)) continue;
+                    String key = dedupeKey(o);
+                    if (seen.add(key)) offers.add(o);
                 }
                 log.info("Amazon '{}' : {} offre(s)", query, found.size());
             } catch (Exception e) {
                 log.warn("Recherche Amazon échouée pour '{}': {}", query, e.toString());
             }
         }
-        log.info("Amazon: {} offre(s) total", offers.size());
+        log.info("Amazon: {} offre(s) total (promo uniquement)", offers.size());
         return offers;
     }
 
@@ -245,4 +247,27 @@ public class AmazonDealsConnector implements OfferConnector {
     }
 
     private String enc(String v) { return URLEncoder.encode(v == null ? "" : v, StandardCharsets.UTF_8); }
+
+    private boolean isRealPromo(RawOffer o) {
+        if (o == null) return false;
+        if (o.hotLevel() != null) return true;
+        if (o.listPrice() != null && o.price() != null && o.listPrice().compareTo(o.price()) > 0) {
+            BigDecimal pct = o.listPrice().subtract(o.price())
+                    .multiply(new BigDecimal("100"))
+                    .divide(o.listPrice(), 2, RoundingMode.HALF_UP);
+            return pct.compareTo(new BigDecimal("10")) >= 0;
+        }
+        return false;
+    }
+
+    private String dedupeKey(RawOffer o) {
+        String title = o.title() == null ? "" : o.title().toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9àâçéèêëîïôûùüÿñæœ ]", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+        // garde les ~60 premiers chars pour fusionner variantes couleur/taille
+        if (title.length() > 60) title = title.substring(0, 60);
+        String merchant = o.merchant() == null ? "" : String.valueOf(o.merchant().domain());
+        return merchant + "|" + title;
+    }
 }

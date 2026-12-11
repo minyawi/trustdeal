@@ -52,8 +52,8 @@ trustdeal:
       provider: ${GOOGLE_DEALS_PROVIDER:serpapi}   # serper | serpapi
       engine: ${GOOGLE_DEALS_ENGINE:google_shopping} # google_shopping (prix structurés) | google (pages web)
       api-key: ${GOOGLE_DEALS_API_KEY:${SERPER_API_KEY:${SERPAPI_API_KEY:}}}
-      max-results-per-query: ${GOOGLE_DEALS_MAX_RESULTS:20}
-      max-pages: ${GOOGLE_DEALS_MAX_PAGES:20}
+      max-results-per-query: ${GOOGLE_DEALS_MAX_RESULTS:40}
+      max-pages: ${GOOGLE_DEALS_MAX_PAGES:60}
       max-url-resolutions: ${GOOGLE_DEALS_MAX_URL_RESOLUTIONS:2}
       country: ${GOOGLE_DEALS_COUNTRY:fr}
       locale: ${GOOGLE_DEALS_LOCALE:fr}

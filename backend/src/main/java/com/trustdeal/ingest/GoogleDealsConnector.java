@@ -107,17 +107,18 @@ public class GoogleDealsConnector implements OfferConnector {
             try {
                 List<RawOffer> found = searchSerpApiShopping(query.trim());
                 for (RawOffer o : found) {
-                    String key = (o.url() == null ? "" : o.url()) + "|" + o.title();
+                    if (!isRealPromo(o)) continue;
+                    String key = dedupeKey(o);
                     if (seen.add(key)) offers.add(o);
                 }
-                log.info("Google Shopping '{}': {} offre(s)", query, found.size());
+                log.info("Google Shopping '{}': {} offre(s) promo", query, found.size());
             } catch (Exception e) {
                 log.warn("Recherche Google Shopping échouée pour '{}': {}", query, e.toString());
             }
             if (offers.size() >= properties.getMaxPages()) break;
         }
         resolveMerchantUrls(offers);
-        log.info("Google Shopping: {} offre(s) total", offers.size());
+        log.info("Google Shopping: {} offre(s) total (promo uniquement)", offers.size());
         return offers;
     }
 
@@ -126,13 +127,14 @@ public class GoogleDealsConnector implements OfferConnector {
         log.info("Google deals: {} URL(s) candidates après recherche", urls.size());
 
         List<RawOffer> offers = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
         int scanned = 0;
         for (String url : urls) {
             if (scanned >= properties.getMaxPages()) break;
             scanned++;
             try {
                 RawOffer offer = fetchAndExtract(url);
-                if (offer != null) {
+                if (offer != null && isRealPromo(offer) && seen.add(dedupeKey(offer))) {
                     offers.add(offer);
                 }
             } catch (Exception e) {
@@ -405,6 +407,28 @@ public class GoogleDealsConnector implements OfferConnector {
                 .replaceAll("(^-|-$)", "");
         if (s.isBlank()) s = "google-shopping";
         return s + ".merchant";
+    }
+
+    private boolean isRealPromo(RawOffer o) {
+        if (o == null) return false;
+        if (o.hotLevel() != null) return true;
+        if (o.listPrice() != null && o.price() != null && o.listPrice().compareTo(o.price()) > 0) {
+            BigDecimal pct = o.listPrice().subtract(o.price())
+                    .multiply(new BigDecimal("100"))
+                    .divide(o.listPrice(), 2, java.math.RoundingMode.HALF_UP);
+            return pct.compareTo(new BigDecimal("10")) >= 0;
+        }
+        return false;
+    }
+
+    private String dedupeKey(RawOffer o) {
+        String title = o.title() == null ? "" : o.title().toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9àâçéèêëîïôûùüÿñæœ ]", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+        if (title.length() > 60) title = title.substring(0, 60);
+        String merchant = o.merchant() == null ? "" : String.valueOf(o.merchant().domain());
+        return merchant + "|" + title;
     }
 
     private List<String> extractLinks(JsonNode root, String field) {
