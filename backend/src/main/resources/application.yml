@@ -54,7 +54,7 @@ trustdeal:
       api-key: ${GOOGLE_DEALS_API_KEY:${SERPER_API_KEY:${SERPAPI_API_KEY:}}}
       max-results-per-query: ${GOOGLE_DEALS_MAX_RESULTS:40}
       max-pages: ${GOOGLE_DEALS_MAX_PAGES:60}
-      max-url-resolutions: ${GOOGLE_DEALS_MAX_URL_RESOLUTIONS:2}
+      max-url-resolutions: ${GOOGLE_DEALS_MAX_URL_RESOLUTIONS:10}
       country: ${GOOGLE_DEALS_COUNTRY:fr}
       locale: ${GOOGLE_DEALS_LOCALE:fr}
       tbs: ${GOOGLE_DEALS_TBS:qdr:w}

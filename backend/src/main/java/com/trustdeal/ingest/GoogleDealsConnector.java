@@ -326,8 +326,6 @@ public class GoogleDealsConnector implements OfferConnector {
         for (int i = 0; i < offers.size() && used < budget; i++) {
             RawOffer o = offers.get(i);
             if (o == null || !isGoogleUrl(o.url())) continue;
-            // Priorité aux deals HOT/SUPER_HOT
-            if (o.hotLevel() == null && used >= 1) continue;
             try {
                 String merchantUrl = resolveOneMerchantUrl(o);
                 if (merchantUrl != null && !isGoogleUrl(merchantUrl)) {
@@ -335,6 +333,9 @@ public class GoogleDealsConnector implements OfferConnector {
                     if (domain == null || domain.isBlank() || "unknown".equals(domain)) {
                         domain = slugDomain(o.merchant() == null ? null : o.merchant().name());
                     }
+                    // si on a mappé un domaine connu par nom, on le préfère pour la confiance
+                    String mapped = mapKnownDomain(o.merchant() == null ? null : o.merchant().name());
+                    if (mapped != null) domain = mapped;
                     RawMerchant merchant = new RawMerchant(
                             o.merchant() == null ? domain : o.merchant().name(),
                             domain, null, null, "FR", null,
@@ -401,12 +402,53 @@ public class GoogleDealsConnector implements OfferConnector {
     }
 
     private String slugDomain(String source) {
+        String mapped = mapKnownDomain(source);
+        if (mapped != null) return mapped;
         if (source == null || source.isBlank()) return "google-shopping";
         String s = source.toLowerCase(Locale.ROOT).trim()
                 .replaceAll("[^a-z0-9]+", "-")
                 .replaceAll("(^-|-$)", "");
         if (s.isBlank()) s = "google-shopping";
         return s + ".merchant";
+    }
+
+    private String mapKnownDomain(String source) {
+        if (source == null) return null;
+        String s = source.toLowerCase(Locale.ROOT).trim();
+        if (s.isEmpty()) return null;
+        if (s.contains("amazon")) return "amazon.fr";
+        if (s.contains("carrefour")) return "carrefour.fr";
+        if (s.contains("leclerc") || s.contains("e.leclerc")) return "e.leclerc";
+        if (s.contains("intermarch")) return "intermarche.com";
+        if (s.contains("auchan")) return "auchan.fr";
+        if (s.contains("lidl")) return "lidl.fr";
+        if (s.contains("boulanger")) return "boulanger.com";
+        if (s.contains("darty")) return "darty.com";
+        if (s.contains("fnac")) return "fnac.com";
+        if (s.contains("cdiscount")) return "cdiscount.com";
+        if (s.contains("decathlon")) return "decathlon.fr";
+        if (s.contains("leroy merlin")) return "leroymerlin.fr";
+        if (s.contains("back market") || s.contains("backmarket")) return "backmarket.fr";
+        if (s.contains("ldlc")) return "ldlc.com";
+        if (s.contains("la redoute")) return "laredoute.fr";
+        if (s.contains("monoprix")) return "monoprix.fr";
+        if (s.contains("castorama")) return "castorama.fr";
+        if (s.contains("conforama")) return "conforama.fr";
+        if (s.contains("micromania")) return "micromania.fr";
+        if (s.contains("sephora")) return "sephora.fr";
+        if (s.contains("rue du commerce")) return "rueducommerce.fr";
+        if (s.contains("materiel.net")) return "materiel.net";
+        if (s.contains("galeries lafayette")) return "galerieslafayette.com";
+        if (s.contains("showroompr")) return "showroomprive.com";
+        if (s.contains("veepee")) return "veepee.fr";
+        if (s.contains("manomano")) return "manomano.fr";
+        if (s.contains("conrad")) return "conrad.fr";
+        if (s.contains("alternate")) return "alternate.fr";
+        if (s.contains("lagoona")) return "lagoona.fr";
+        if (s.contains("cultura")) return "cultura.com";
+        if (s.contains("but.fr") || s.equals("but")) return "but.fr";
+        if (s.contains("ikea")) return "ikea.com";
+        return null;
     }
 
     private boolean isRealPromo(RawOffer o) {
