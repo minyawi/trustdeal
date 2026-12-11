@@ -159,11 +159,11 @@ public class GoogleDealsConnector implements OfferConnector {
             case "leroymerlin.fr" -> "https://www.leroymerlin.fr/search?q=" + encodedQuery;
             case "decathlon.fr" -> "https://www.decathlon.fr/search?Ntt=" + encodedQuery;
             case "notino.fr" -> "https://www.notino.fr/search.asp?exps=" + encodedQuery;
-            case "printemps.com" -> "https://www.printemps.com/fr/fr/search?q=" + encodedQuery;
+            case "printemps.com" -> "https://www.google.com/search?q=site%3Aprintemps.com+" + encodedQuery;
             case "natureetdecouvertes.com" -> "https://www.natureetdecouvertes.com/recherche?query=" + encodedQuery;
             case "zalando.fr" -> "https://www.zalando.fr/catalogue/?q=" + encodedQuery;
             case "but.fr" -> "https://www.but.fr/recherche?q=" + encodedQuery;
-            default -> "https://www." + domain + "/";
+            default -> "https://www.google.com/search?q=site%3A" + URLEncoder.encode(domain, StandardCharsets.UTF_8) + "+" + encodedQuery;
         };
     }
 
