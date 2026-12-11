@@ -122,14 +122,21 @@ public class GoogleDealsConnector implements OfferConnector {
         for (int i = 0; i < offers.size(); i++) {
             RawOffer o = offers.get(i);
             if (o == null || !isGoogleUrl(o.url())) continue;
-            String domain = o.merchant() == null ? null : mapKnownDomain(o.merchant().name());
+            String name = o.merchant() == null ? null : o.merchant().name();
+            String domain = mapKnownDomain(name);
             if (domain == null && o.merchant() != null) domain = mapKnownDomain(o.merchant().domain());
-            if (domain == null) continue;
             String q = URLEncoder.encode(o.title() == null ? "" : o.title(), StandardCharsets.UTF_8);
-            String fallback = merchantSearchUrl(domain, q);
+            String fallback;
+            if (domain != null) {
+                fallback = merchantSearchUrl(domain, q);
+            } else {
+                // marchand inconnu: lien de recherche Google (consultable) plutôt qu'un faux domaine
+                fallback = "https://www.google.com/search?tbm=shop&q=" + q;
+                domain = (o.merchant() == null || o.merchant().domain() == null) ? "google-shopping.merchant" : o.merchant().domain();
+            }
             if (fallback == null) continue;
             RawMerchant merchant = new RawMerchant(
-                    o.merchant().name(), domain, null, null, "FR", null,
+                    name == null ? domain : name, domain, null, null, "FR", null,
                     null, null, null, null, null, null, null, null, null
             );
             offers.set(i, new RawOffer(o.externalId(), o.gtin(), o.title(), o.brand(), o.category(), o.description(),
@@ -143,7 +150,7 @@ public class GoogleDealsConnector implements OfferConnector {
         return switch (domain) {
             case "amazon.fr" -> "https://www.amazon.fr/s?k=" + encodedQuery;
             case "boulanger.com" -> "https://www.boulanger.com/resultats?tr=" + encodedQuery;
-            case "darty.com" -> "https://www.darty.com/nav/recherche/" + encodedQuery.replace("+", "_");
+            case "darty.com" -> "https://www.darty.com/nav/recherche?text=" + encodedQuery;
             case "fnac.com" -> "https://www.fnac.com/SearchResult/ResultList.aspx?Search=" + encodedQuery;
             case "cdiscount.com" -> "https://www.cdiscount.com/search/10/" + encodedQuery + ".html";
             case "carrefour.fr" -> "https://www.carrefour.fr/s?q=" + encodedQuery;
@@ -151,6 +158,11 @@ public class GoogleDealsConnector implements OfferConnector {
             case "auchan.fr" -> "https://www.auchan.fr/recherche?text=" + encodedQuery;
             case "leroymerlin.fr" -> "https://www.leroymerlin.fr/search?q=" + encodedQuery;
             case "decathlon.fr" -> "https://www.decathlon.fr/search?Ntt=" + encodedQuery;
+            case "notino.fr" -> "https://www.notino.fr/search.asp?exps=" + encodedQuery;
+            case "printemps.com" -> "https://www.printemps.com/fr/fr/search?q=" + encodedQuery;
+            case "natureetdecouvertes.com" -> "https://www.natureetdecouvertes.com/recherche?query=" + encodedQuery;
+            case "zalando.fr" -> "https://www.zalando.fr/catalogue/?q=" + encodedQuery;
+            case "but.fr" -> "https://www.but.fr/recherche?q=" + encodedQuery;
             default -> "https://www." + domain + "/";
         };
     }
@@ -481,6 +493,10 @@ public class GoogleDealsConnector implements OfferConnector {
         if (s.contains("cultura")) return "cultura.com";
         if (s.contains("but.fr") || s.equals("but")) return "but.fr";
         if (s.contains("ikea")) return "ikea.com";
+        if (s.contains("notino")) return "notino.fr";
+        if (s.contains("printemps")) return "printemps.com";
+        if (s.contains("nature")) return "natureetdecouvertes.com";
+        if (s.contains("zalando")) return "zalando.fr";
         return null;
     }
 
