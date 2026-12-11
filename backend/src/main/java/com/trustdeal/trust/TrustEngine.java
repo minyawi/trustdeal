@@ -204,7 +204,11 @@ public class TrustEngine {
         return d.equals("amazon.fr") || d.equals("amazon.com") || d.endsWith(".amazon.fr") || d.endsWith(".amazon.com")
                 || d.equals("fnac.com") || d.equals("darty.com") || d.equals("boulanger.com")
                 || d.equals("cdiscount.com") || d.equals("carrefour.fr") || d.equals("e.leclerc")
-                || d.equals("leclerc.com") || d.equals("backmarket.fr") || d.equals("ldlc.com");
+                || d.equals("leclerc.com") || d.equals("intermarche.com") || d.equals("auchan.fr") || d.equals("lidl.fr")
+                || d.equals("decathlon.fr") || d.equals("leroymerlin.fr") || d.equals("backmarket.fr") || d.equals("ldlc.com")
+                || d.equals("laredoute.fr") || d.equals("monoprix.fr") || d.equals("castorama.fr") || d.equals("conforama.fr")
+                || d.equals("micromania.fr") || d.equals("sephora.fr") || d.equals("rueducommerce.fr") || d.equals("materiel.net")
+                || d.equals("galerieslafayette.com") || d.equals("showroomprive.com") || d.equals("veepee.fr");
     }
 
     private double confidenceScore(Merchant m) {

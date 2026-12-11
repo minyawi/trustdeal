@@ -63,8 +63,8 @@ trustdeal:
         - "promotion maison cuisine électroménager aspirateur"
         - "promotion mode chaussures vêtements"
         - "promotion beauté santé"
-        - "promotion sport loisirs"
-        - "promotion alimentation courses"
+        - "promotion sport loisirs jardin bricolage"
+        - "promotion carrefour leclerc intermarché auchan courses"
     amazon:
       # Deals Amazon via SerpApi (engine=amazon). 1 requête = 1 appel.
       enabled: ${AMAZON_DEALS_ENABLED:false}
