@@ -118,8 +118,41 @@ public class GoogleDealsConnector implements OfferConnector {
             if (offers.size() >= properties.getMaxPages()) break;
         }
         resolveMerchantUrls(offers);
+        // fallback: si URL Google non résolue, pointer vers une page marchand consultable
+        for (int i = 0; i < offers.size(); i++) {
+            RawOffer o = offers.get(i);
+            if (o == null || !isGoogleUrl(o.url())) continue;
+            String domain = o.merchant() == null ? null : mapKnownDomain(o.merchant().name());
+            if (domain == null && o.merchant() != null) domain = mapKnownDomain(o.merchant().domain());
+            if (domain == null) continue;
+            String q = URLEncoder.encode(o.title() == null ? "" : o.title(), StandardCharsets.UTF_8);
+            String fallback = merchantSearchUrl(domain, q);
+            if (fallback == null) continue;
+            RawMerchant merchant = new RawMerchant(
+                    o.merchant().name(), domain, null, null, "FR", null,
+                    null, null, null, null, null, null, null, null, null
+            );
+            offers.set(i, new RawOffer(o.externalId(), o.gtin(), o.title(), o.brand(), o.category(), o.description(),
+                    merchant, o.price(), o.listPrice(), o.shipping(), o.currency(), fallback, o.inStock(), o.couponCode(), o.imageUrl(), o.hotLevel()));
+        }
         log.info("Google Shopping: {} offre(s) total (promo uniquement)", offers.size());
         return offers;
+    }
+
+    private String merchantSearchUrl(String domain, String encodedQuery) {
+        return switch (domain) {
+            case "amazon.fr" -> "https://www.amazon.fr/s?k=" + encodedQuery;
+            case "boulanger.com" -> "https://www.boulanger.com/resultats?tr=" + encodedQuery;
+            case "darty.com" -> "https://www.darty.com/nav/recherche/" + encodedQuery.replace("+", "_");
+            case "fnac.com" -> "https://www.fnac.com/SearchResult/ResultList.aspx?Search=" + encodedQuery;
+            case "cdiscount.com" -> "https://www.cdiscount.com/search/10/" + encodedQuery + ".html";
+            case "carrefour.fr" -> "https://www.carrefour.fr/s?q=" + encodedQuery;
+            case "e.leclerc" -> "https://www.e.leclerc/recherche?q=" + encodedQuery;
+            case "auchan.fr" -> "https://www.auchan.fr/recherche?text=" + encodedQuery;
+            case "leroymerlin.fr" -> "https://www.leroymerlin.fr/search?q=" + encodedQuery;
+            case "decathlon.fr" -> "https://www.decathlon.fr/search?Ntt=" + encodedQuery;
+            default -> "https://www." + domain + "/";
+        };
     }
 
     private List<RawOffer> fetchWebDeals() {
