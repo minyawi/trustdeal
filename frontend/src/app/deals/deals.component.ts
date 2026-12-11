@@ -3,7 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../api.service';
-import { Deal } from '../models';
+import { Deal, Interest } from '../models';
 
 @Component({
   selector: 'app-deals',
@@ -122,6 +122,20 @@ import { Deal } from '../models';
           {{ loading() ? 'Analyse…' : 'Filtrer' }}
         </button>
       </div>
+
+      @if (interests().length > 0) {
+        <div style="margin: 14px 0 0; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <span class="small muted">Mes intérêts :</span>
+          @for (it of interests(); track it.id) {
+            <button type="button" class="btn btn-ghost"
+              [style.border-color]="selectedInterest() === it.id ? '#2563eb' : ''"
+              [style.color]="selectedInterest() === it.id ? '#2563eb' : ''"
+              (click)="applyInterest(it)">
+              {{ it.value }}
+            </button>
+          }
+        </div>
+      }
 
       <div class="section-head">
         <div>
@@ -285,6 +299,8 @@ export class DealsComponent {
   readonly syncing = signal(false);
   readonly syncMessage = signal<string | null>(null);
   readonly sources = signal<string[]>([]);
+  readonly interests = signal<Interest[]>([]);
+  readonly selectedInterest = signal<number | null>(null);
 
   readonly page = signal(0);
   readonly pageSize = 20;
@@ -298,7 +314,35 @@ export class DealsComponent {
 
   constructor() {
     this.loadSources();
+    this.loadInterests();
     this.load();
+  }
+
+  loadInterests(): void {
+    this.api.getInterests().subscribe({
+      next: (items) => this.interests.set(items.filter(i => i.active)),
+      error: () => this.interests.set([]),
+    });
+  }
+
+  applyInterest(interest: Interest): void {
+    if (this.selectedInterest() === interest.id) {
+      this.selectedInterest.set(null);
+      this.q.set('');
+      this.category.set('');
+      this.load(0);
+      return;
+    }
+    this.selectedInterest.set(interest.id);
+    if (interest.type === 'CATEGORY') {
+      this.category.set(interest.value);
+      this.q.set('');
+    } else {
+      this.q.set(interest.value);
+      this.category.set('');
+    }
+    if (interest.maxPrice != null) this.maxPrice.set(interest.maxPrice);
+    this.load(0);
   }
 
   loadSources(): void {
