@@ -6,6 +6,7 @@ import com.trustdeal.domain.Offer;
 import com.trustdeal.repo.DealCommentRepository;
 import com.trustdeal.repo.DealVoteRepository;
 import com.trustdeal.repo.OfferRepository;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,6 +39,7 @@ public class DealCommunityService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = "dealDetail", key = "#offerId")
     public DealSocialDto vote(Long offerId, String userId, int value) {
         Offer offer = offerRepository.findById(offerId)
                 .orElseThrow(() -> new IllegalArgumentException("Deal introuvable: " + offerId));
@@ -70,6 +72,7 @@ public class DealCommunityService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = "dealDetail", key = "#offerId")
     public DealCommentDto addComment(Long offerId, String userId, String authorName, String content) {
         Offer offer = offerRepository.findById(offerId)
                 .orElseThrow(() -> new IllegalArgumentException("Deal introuvable: " + offerId));
