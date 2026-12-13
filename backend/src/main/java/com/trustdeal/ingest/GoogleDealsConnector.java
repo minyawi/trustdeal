@@ -138,7 +138,7 @@ public class GoogleDealsConnector implements OfferConnector {
             String name = o.merchant() == null ? null : o.merchant().name();
             String domain = mapKnownDomain(name);
             if (domain == null && o.merchant() != null) domain = mapKnownDomain(o.merchant().domain());
-            String q = URLEncoder.encode(o.title() == null ? "" : o.title(), StandardCharsets.UTF_8);
+            String q = URLEncoder.encode(shortSearchQuery(o.title(), o.brand()), StandardCharsets.UTF_8);
             String fallback;
             if (domain != null) {
                 fallback = merchantSearchUrl(domain, q);
@@ -157,6 +157,16 @@ public class GoogleDealsConnector implements OfferConnector {
         }
         log.info("Google Shopping: {} offre(s) total (promo uniquement)", offers.size());
         return offers;
+    }
+
+    private String shortSearchQuery(String title, String brand) {
+        String t = title == null ? "" : title.replaceAll("\\([^)]*\\)", " ").replaceAll("[^\\p{L}\\p{N} ]+", " ").replaceAll("\\s+", " ").trim();
+        if (brand != null && !brand.isBlank() && !t.toLowerCase(Locale.ROOT).contains(brand.toLowerCase(Locale.ROOT))) {
+            t = brand + " " + t;
+        }
+        String[] parts = t.split("\\s+");
+        if (parts.length > 6) t = String.join(" ", java.util.Arrays.copyOfRange(parts, 0, 6));
+        return t.isBlank() ? "promotion" : t;
     }
 
     private String merchantSearchUrl(String domain, String encodedQuery) {
