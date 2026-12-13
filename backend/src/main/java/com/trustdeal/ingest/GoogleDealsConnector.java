@@ -70,13 +70,16 @@ public class GoogleDealsConnector implements OfferConnector {
 
     private final GoogleDealsProperties properties;
     private final ObjectMapper mapper;
+    private final com.trustdeal.ai.AiLinkResolver aiLinkResolver;
     private final RestClient restClient = RestClient.builder()
             .defaultHeader(HttpHeaders.USER_AGENT, "Mozilla/5.0 (compatible; TrustDealBot/0.1; +https://trustdeal.local)")
             .build();
 
-    public GoogleDealsConnector(GoogleDealsProperties properties, ObjectMapper mapper) {
+    public GoogleDealsConnector(GoogleDealsProperties properties, ObjectMapper mapper,
+                                com.trustdeal.ai.AiLinkResolver aiLinkResolver) {
         this.properties = properties;
         this.mapper = mapper;
+        this.aiLinkResolver = aiLinkResolver;
     }
 
     @Override
@@ -414,19 +417,38 @@ public class GoogleDealsConnector implements OfferConnector {
 
     private String resolveOneMerchantUrl(RawOffer offer) throws Exception {
         String source = offer.merchant() == null ? "" : offer.merchant().name();
+        String expectedDomain = mapKnownDomain(source);
         String q = (offer.title() == null ? "" : offer.title()) + " " + source + " acheter";
-        List<String> links = searchSerpApiWebLinks(q.trim(), 5);
+        List<String> links = searchSerpApiWebLinks(q.trim(), 8);
+        List<String> candidates = new ArrayList<>();
         for (String link : links) {
             if (link == null || isGoogleUrl(link)) continue;
             String host = domainOf(hostOf(link));
             if (host == null || host.isBlank() || "unknown".equals(host)) continue;
-            // évite agrégateurs/comparateurs
             if (BLOCKED_DOMAINS.contains(host)) continue;
             if (host.endsWith("dealabs.com") || host.endsWith("ma-reduc.com") || host.endsWith("radins.com")
                     || host.endsWith("igraal.com") || host.endsWith("idealo.fr") || host.endsWith("lecomparateur.fr")) continue;
-            return link;
+            candidates.add(link);
         }
-        return null;
+        if (candidates.isEmpty()) return null;
+
+        // 1) déterministe: domaine attendu
+        if (expectedDomain != null) {
+            for (String c : candidates) {
+                String h = domainOf(hostOf(c));
+                if (h != null && (h.equals(expectedDomain) || h.endsWith("." + expectedDomain))) return c;
+            }
+        }
+
+        // 2) IA (configurable): choisit parmi candidats réels uniquement
+        if (aiLinkResolver != null) {
+            String picked = aiLinkResolver.pickBestUrl(
+                    offer.title(), source, expectedDomain, candidates);
+            if (picked != null) return picked;
+        }
+
+        // 3) fallback déterministe: premier candidat non agrégateur
+        return candidates.get(0);
     }
 
     private List<String> searchSerpApiWebLinks(String query, int num) throws Exception {

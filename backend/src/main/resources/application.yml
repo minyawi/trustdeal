@@ -86,3 +86,10 @@ trustdeal:
     # Prix indicatifs par million de tokens (à ajuster selon le modèle choisi).
     input-price-per-million-usd: 0.15
     output-price-per-million-usd: 0.60
+    link-resolver:
+      # Résolution IA des liens produit (choisit uniquement parmi des URLs candidates réelles).
+      enabled: ${AI_LINK_RESOLVER_ENABLED:false}
+      api-key: ${AI_LINK_RESOLVER_API_KEY:${OPENAI_API_KEY:}}
+      base-url: ${AI_LINK_RESOLVER_BASE_URL:${OPENAI_BASE_URL:https://api.openai.com/v1}}
+      model: ${AI_LINK_RESOLVER_MODEL:${OPENAI_MODEL:gpt-4o-mini}}
+      max-output-tokens: ${AI_LINK_RESOLVER_MAX_OUTPUT_TOKENS:120}
