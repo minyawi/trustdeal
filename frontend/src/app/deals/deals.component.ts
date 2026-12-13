@@ -209,17 +209,15 @@ import { Deal, Interest } from '../models';
                 </span>
               </div>
 
-              @if (deal.promo) {
-                <div class="flags" style="margin-bottom: 8px">
-                  <span class="badge good">{{ promoLabel(deal) }}</span>
-                  <span class="flag">
-                    {{ countryLabel(deal.country) }}
-                    @if (deal.promoType === 'PRIX_BARRE') { · prix barré vérifié }
-                    @if (deal.promoType === 'BAISSE_PRIX') { · baisse réelle }
-                    @if (deal.promoType === 'CODE_PROMO') { · code promo }
-                  </span>
-                </div>
-              }
+              <div class="flags" style="margin-bottom: 8px; align-items:center;">
+                @if ($any(deal).hotLevel === 'SUPER_HOT') {
+                  <span class="badge" style="background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;">🔥 SUPER HOT</span>
+                } @else if ($any(deal).hotLevel === 'HOT') {
+                  <span class="badge" style="background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;">🔥 HOT</span>
+                }
+                @if (deal.promo) { <span class="badge good">{{ promoLabel(deal) }}</span> }
+                <span class="flag">{{ deal.category || 'Divers' }} · {{ countryLabel(deal.country) }}</span>
+              </div>
 
               <div class="price-row">
                 <span class="price">{{ deal.price | number: '1.2-2' }} €</span>
@@ -245,9 +243,12 @@ import { Deal, Interest } from '../models';
                 </div>
               }
 
-              <div class="deal-footer">
-                <span class="score-ring">Score deal <b>{{ deal.dealScore | number: '1.0-1' }}</b>/100</span>
-                <span class="small muted">{{ deal.trustScore | number: '1.0-0' }}/100 vendeur</span>
+              <div class="deal-footer" style="align-items:center;">
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                  <span class="score-ring">Score <b>{{ deal.dealScore | number: '1.0-0' }}</b>/100</span>
+                  <span class="small muted">Confiance {{ deal.trustScore | number: '1.0-0' }}/100</span>
+                </div>
+                <span class="btn btn-primary" style="padding:8px 12px; font-size:13px;">Voir le deal</span>
               </div>
             </a>
           }

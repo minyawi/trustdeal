@@ -17,6 +17,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -39,6 +40,8 @@ import java.util.regex.Pattern;
 public class GoogleDealsConnector implements OfferConnector {
 
     private static final Logger log = LoggerFactory.getLogger(GoogleDealsConnector.class);
+
+    private record ShoppingCandidate(RawOffer offer, String immersiveApi) {}
 
     private static final Pattern JSON_LD = Pattern.compile(
             "<script[^>]+type=[\"']application/ld\\+json[\"'][^>]*>(.*?)</script>",
@@ -104,15 +107,22 @@ public class GoogleDealsConnector implements OfferConnector {
 
     private List<RawOffer> fetchShoppingDeals() {
         List<RawOffer> offers = new ArrayList<>();
+        Map<String, String> immersiveByExternalId = new HashMap<>();
         Set<String> seen = new LinkedHashSet<>();
         for (String query : properties.getQueries()) {
             if (query == null || query.isBlank()) continue;
             try {
-                List<RawOffer> found = searchSerpApiShopping(query.trim());
-                for (RawOffer o : found) {
+                List<ShoppingCandidate> found = searchSerpApiShopping(query.trim());
+                for (ShoppingCandidate c : found) {
+                    RawOffer o = c.offer();
                     if (!isRealPromo(o)) continue;
                     String key = dedupeKey(o);
-                    if (seen.add(key)) offers.add(o);
+                    if (seen.add(key)) {
+                        offers.add(o);
+                        if (c.immersiveApi() != null && !c.immersiveApi().isBlank()) {
+                            immersiveByExternalId.put(o.externalId(), c.immersiveApi());
+                        }
+                    }
                 }
                 log.info("Google Shopping '{}': {} offre(s) promo", query, found.size());
             } catch (Exception e) {
@@ -120,7 +130,7 @@ public class GoogleDealsConnector implements OfferConnector {
             }
             if (offers.size() >= properties.getMaxPages()) break;
         }
-        resolveMerchantUrls(offers);
+        resolveMerchantUrls(offers, immersiveByExternalId);
         // fallback: si URL Google non résolue, pointer vers une page marchand consultable
         for (int i = 0; i < offers.size(); i++) {
             RawOffer o = offers.get(i);
@@ -257,7 +267,7 @@ public class GoogleDealsConnector implements OfferConnector {
         return links;
     }
 
-    private List<RawOffer> searchSerpApiShopping(String query) throws Exception {
+    private List<ShoppingCandidate> searchSerpApiShopping(String query) throws Exception {
         String location = "fr".equalsIgnoreCase(properties.getCountry()) ? "France" : properties.getCountry();
         StringBuilder url = new StringBuilder("https://serpapi.com/search.json?engine=google_shopping&q=")
                 .append(URLEncoder.encode(query, StandardCharsets.UTF_8))
@@ -270,17 +280,17 @@ public class GoogleDealsConnector implements OfferConnector {
         String response = restClient.get().uri(URI.create(url.toString())).retrieve().body(String.class);
         JsonNode root = mapper.readTree(response);
 
-        List<RawOffer> offers = new ArrayList<>();
+        List<ShoppingCandidate> offers = new ArrayList<>();
         JsonNode arr = root.path("shopping_results");
         if (!arr.isArray()) return offers;
         for (JsonNode item : arr) {
-            RawOffer offer = shoppingItemToOffer(item, query);
+            ShoppingCandidate offer = shoppingItemToOffer(item, query);
             if (offer != null) offers.add(offer);
         }
         return offers;
     }
 
-    private RawOffer shoppingItemToOffer(JsonNode item, String query) {
+    private ShoppingCandidate shoppingItemToOffer(JsonNode item, String query) {
         String title = text(item, "title");
         if (title == null || title.isBlank()) return null;
 
@@ -330,7 +340,7 @@ public class GoogleDealsConnector implements OfferConnector {
                 null, null, null, null, null, null, null, null, null
         );
 
-        return new RawOffer(
+        RawOffer offer = new RawOffer(
                 externalId,
                 "google-shopping-" + Integer.toHexString(title.toLowerCase(Locale.ROOT).hashCode()),
                 truncate(clean(title), 255),
@@ -348,6 +358,13 @@ public class GoogleDealsConnector implements OfferConnector {
                 image,
                 hotLevel
         );
+        String immersiveApi = firstNonBlank(text(item, "serpapi_immersive_product_api"), text(item, "immersive_product_page_token"));
+        // si token seul, construire l'URL API
+        if (immersiveApi != null && !immersiveApi.startsWith("http")) {
+            immersiveApi = "https://serpapi.com/search.json?engine=google_immersive_product&page_token="
+                    + URLEncoder.encode(immersiveApi, StandardCharsets.UTF_8);
+        }
+        return new ShoppingCandidate(offer, immersiveApi);
     }
 
     private String hostOf(String url) {
@@ -364,18 +381,25 @@ public class GoogleDealsConnector implements OfferConnector {
      * Résout quelques URLs Google Shopping vers une vraie page marchand.
      * Limité à maxUrlResolutions appels SerpApi (free tier friendly).
      */
-    private void resolveMerchantUrls(List<RawOffer> offers) {
+    private void resolveMerchantUrls(List<RawOffer> offers, Map<String, String> immersiveByExternalId) {
         int budget = Math.max(0, properties.getMaxUrlResolutions());
         if (budget == 0) return;
         String provider = properties.getProvider() == null ? "serpapi" : properties.getProvider().trim().toLowerCase(Locale.ROOT);
-        if (!"serpapi".equals(provider)) return; // résolution via SerpApi web search uniquement
+        if (!"serpapi".equals(provider)) return; // résolution via SerpApi uniquement
 
         int used = 0;
         for (int i = 0; i < offers.size() && used < budget; i++) {
             RawOffer o = offers.get(i);
             if (o == null || !isGoogleUrl(o.url())) continue;
             try {
-                String merchantUrl = resolveOneMerchantUrl(o);
+                String merchantUrl = null;
+                String immersive = immersiveByExternalId == null ? null : immersiveByExternalId.get(o.externalId());
+                if (immersive != null && !immersive.isBlank()) {
+                    merchantUrl = resolveFromImmersiveProduct(immersive, o);
+                }
+                if (merchantUrl == null) {
+                    merchantUrl = resolveOneMerchantUrl(o);
+                }
                 if (merchantUrl != null && !isGoogleUrl(merchantUrl)) {
                     String domain = domainOf(hostOf(merchantUrl));
                     if (domain == null || domain.isBlank() || "unknown".equals(domain)) {
@@ -412,6 +436,58 @@ public class GoogleDealsConnector implements OfferConnector {
             return host != null && (host.contains("google.") || host.contains("googleusercontent."));
         } catch (Exception e) {
             return false;
+        }
+    }
+
+    private String resolveFromImmersiveProduct(String immersiveApi, RawOffer offer) {
+        try {
+            String url = immersiveApi;
+            if (!url.contains("api_key=")) {
+                url = url + (url.contains("?") ? "&" : "?") + "api_key=" + enc(properties.getApiKey());
+            }
+            String response = restClient.get().uri(URI.create(url)).retrieve().body(String.class);
+            JsonNode root = mapper.readTree(response);
+            String expectedDomain = offer.merchant() == null ? null : mapKnownDomain(offer.merchant().name());
+
+            // Cherche les offres marchandes dans plusieurs formes de réponse.
+            List<String> candidates = new ArrayList<>();
+            collectOfferLinks(root.path("product_results").path("offers"), candidates);
+            collectOfferLinks(root.path("offers"), candidates);
+            collectOfferLinks(root.path("product_results").path("pricing"), candidates);
+            collectOfferLinks(root.path("product_results").path("sellers_results").path("online_sellers"), candidates);
+            collectOfferLinks(root.path("sellers_results").path("online_sellers"), candidates);
+
+            if (candidates.isEmpty()) return null;
+            if (expectedDomain != null) {
+                for (String c : candidates) {
+                    String h = domainOf(hostOf(c));
+                    if (h != null && (h.equals(expectedDomain) || h.endsWith("." + expectedDomain))) return c;
+                }
+            }
+            // IA choisit parmi candidats réels si dispo
+            if (aiLinkResolver != null && candidates.size() > 1) {
+                String picked = aiLinkResolver.pickBestUrl(offer.title(),
+                        offer.merchant() == null ? null : offer.merchant().name(), expectedDomain, candidates);
+                if (picked != null) return picked;
+            }
+            return candidates.get(0);
+        } catch (Exception e) {
+            log.debug("Immersive product resolution échouée: {}", e.toString());
+            return null;
+        }
+    }
+
+    private void collectOfferLinks(JsonNode arr, List<String> out) {
+        if (arr == null || arr.isMissingNode() || arr.isNull() || !arr.isArray()) return;
+        for (JsonNode item : arr) {
+            String link = firstNonBlank(text(item, "link"), text(item, "product_link"));
+            if (link == null || isGoogleUrl(link)) continue;
+            String host = domainOf(hostOf(link));
+            if (host == null || host.isBlank() || "unknown".equals(host)) continue;
+            if (host.endsWith("dealabs.com") || host.endsWith("ma-reduc.com") || host.endsWith("radins.com")
+                    || host.endsWith("igraal.com") || host.endsWith("idealo.fr")) continue;
+            if (!out.contains(link)) out.add(link);
+            if (out.size() >= 10) return;
         }
     }
 
