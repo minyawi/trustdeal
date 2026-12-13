@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService } from '../api.service';
 import { DealDetail } from '../models';
@@ -7,7 +8,7 @@ import { DealDetail } from '../models';
 @Component({
   selector: 'app-deal-detail',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, FormsModule],
   template: `
     <div class="container page">
       <a class="small muted" routerLink="/">← Retour aux bons plans</a>
@@ -90,6 +91,44 @@ import { DealDetail } from '../models';
                 <span class="btn btn-ghost" style="cursor: default">
                   Score deal {{ d.deal.dealScore | number: '1.0-1' }}/100
                 </span>
+              </div>
+            </section>
+
+            <section class="card panel">
+              <div style="display:flex; justify-content:space-between; gap:16px; align-items:flex-start; flex-wrap:wrap;">
+                <div>
+                  <h3>Communauté</h3>
+                  <h2 style="font-size:16px">Température <span [style.color]="(d.social?.temperature ?? 0) >= 0 ? '#16a34a' : '#dc2626'">{{ (d.social?.temperature ?? 0) > 0 ? '+' : '' }}{{ d.social?.temperature ?? 0 }}°</span></h2>
+                  <p class="small muted" style="margin:6px 0 0">{{ d.social?.hotVotes ?? 0 }} votes hot · {{ d.social?.coldVotes ?? 0 }} votes cold · {{ d.social?.commentsCount ?? (d.comments?.length ?? 0) }} commentaires</p>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button class="btn" type="button" (click)="vote(1)" [style.opacity]="d.social?.myVote === 1 ? '1' : '0.85'">🔥 Hot</button>
+                  <button class="btn btn-ghost" type="button" (click)="vote(-1)" [style.opacity]="d.social?.myVote === -1 ? '1' : '0.85'">❄️ Cold</button>
+                </div>
+              </div>
+
+              <div style="margin-top:16px; display:grid; gap:10px;">
+                <label class="small muted" for="comment">Ajouter un commentaire</label>
+                <textarea id="comment" class="input" rows="3" [ngModel]="commentText()" (ngModelChange)="commentText.set($event)" placeholder="Partage ton avis sur ce deal (prix, livraison, fiabilité...)"></textarea>
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                  <input class="input" style="max-width:220px" [ngModel]="authorName()" (ngModelChange)="authorName.set($event)" placeholder="Ton nom (optionnel)" />
+                  <button class="btn btn-primary" type="button" (click)="submitComment()" [disabled]="commentBusy() || !commentText().trim()">{{ commentBusy() ? 'Envoi…' : 'Publier' }}</button>
+                </div>
+                @if (commentError()) { <div class="small" style="color:#dc2626">{{ commentError() }}</div> }
+              </div>
+
+              <div style="margin-top:16px; display:grid; gap:10px;">
+                @for (c of (d.comments ?? []); track c.id) {
+                  <div style="border:1px solid #e5e7eb; border-radius:10px; padding:10px 12px; background:#fafafa;">
+                    <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                      <strong>{{ c.authorName || 'Utilisateur' }}</strong>
+                      <span class="small muted">{{ c.createdAt | date:'dd/MM/yyyy HH:mm' }}</span>
+                    </div>
+                    <p style="margin:6px 0 0; white-space:pre-wrap;">{{ c.content }}</p>
+                  </div>
+                } @empty {
+                  <p class="small muted" style="margin:0">Aucun commentaire pour le moment. Sois le premier à donner ton avis.</p>
+                }
               </div>
             </section>
 
@@ -201,6 +240,10 @@ export class DealDetailComponent {
   readonly detail = signal<DealDetail | null>(null);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
+  readonly commentText = signal('');
+  readonly authorName = signal('');
+  readonly commentBusy = signal(false);
+  readonly commentError = signal<string | null>(null);
 
   readonly chartMin = computed(() => {
     const history = this.detail()?.history ?? [];
@@ -282,6 +325,39 @@ export class DealDetailComponent {
     if (score >= 0.7) return '';
     if (score >= 0.4) return 'warn';
     return 'bad';
+  }
+
+  vote(value: number): void {
+    const d = this.detail();
+    if (!d) return;
+    this.api.voteDeal(d.deal.offerId, value).subscribe({
+      next: (social) => {
+        const cur = this.detail();
+        if (cur) this.detail.set({ ...cur, social });
+      },
+      error: () => {}
+    });
+  }
+
+  submitComment(): void {
+    const d = this.detail();
+    const content = this.commentText().trim();
+    if (!d || !content) return;
+    this.commentBusy.set(true);
+    this.commentError.set(null);
+    this.api.addDealComment(d.deal.offerId, content, this.authorName().trim() || 'Utilisateur').subscribe({
+      next: (comment) => {
+        const comments = [comment, ...(d.comments ?? [])];
+        const social = d.social ? { ...d.social, commentsCount: (d.social.commentsCount ?? 0) + 1 } : d.social;
+        this.detail.set({ ...this.detail()!, comments, social });
+        this.commentText.set('');
+        this.commentBusy.set(false);
+      },
+      error: () => {
+        this.commentError.set("Impossible d'ajouter le commentaire.");
+        this.commentBusy.set(false);
+      }
+    });
   }
 
   private toPoints(): string {

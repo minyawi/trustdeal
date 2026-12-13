@@ -40,6 +40,7 @@ export interface Deal {
   flags: string[];
   imageUrl?: string | null;
   featured?: boolean;
+  hotLevel?: string | null;
 }
 
 export interface PricePoint {
@@ -47,10 +48,27 @@ export interface PricePoint {
   price: number;
 }
 
+export interface DealSocial {
+  temperature: number;
+  hotVotes: number;
+  coldVotes: number;
+  commentsCount: number;
+  myVote: number | null;
+}
+
+export interface DealComment {
+  id: number;
+  authorName: string;
+  content: string;
+  createdAt: string;
+}
+
 export interface DealDetail {
   deal: Deal;
   history: PricePoint[];
   trust: TrustScore;
+  social?: DealSocial;
+  comments?: DealComment[];
 }
 
 export interface MerchantTrust {

@@ -39,17 +39,20 @@ public class DealService {
     private final UserInterestRepository interestRepository;
     private final TrustEngine trustEngine;
     private final AiAdvisor aiAdvisor;
+    private final DealCommunityService communityService;
 
     public DealService(OfferRepository offerRepository,
                        PricePointRepository pricePointRepository,
                        UserInterestRepository interestRepository,
                        TrustEngine trustEngine,
-                       AiAdvisor aiAdvisor) {
+                       AiAdvisor aiAdvisor,
+                       DealCommunityService communityService) {
         this.offerRepository = offerRepository;
         this.pricePointRepository = pricePointRepository;
         this.interestRepository = interestRepository;
         this.trustEngine = trustEngine;
         this.aiAdvisor = aiAdvisor;
+        this.communityService = communityService;
     }
 
     @Cacheable(cacheNames = "deals", key = "T(java.util.Objects).hash(#category, #maxPrice, #minTrust, #q, #featuredOnly, #promoOnly, #country, #interestId, #page, #size)")
@@ -129,7 +132,9 @@ public class DealService {
                 .map(p -> new PricePointDto(p.getDate(), p.getPrice()))
                 .toList();
 
-        return new DealDetailDto(deal, history, trust);
+        DealSocialDto social = communityService.getSocial(offerId, "demo");
+        List<DealCommentDto> comments = communityService.getComments(offerId);
+        return new DealDetailDto(deal, history, trust, social, comments);
     }
 
     public List<DealDto> recommend(String query, BigDecimal maxPrice) {

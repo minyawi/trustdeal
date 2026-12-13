@@ -6,7 +6,9 @@ import {
   AgentResponse,
   AlertItem,
   Deal,
+  DealComment,
   DealDetail,
+  DealSocial,
   IngestionRun,
   Interest,
   MerchantTrust,
@@ -79,6 +81,21 @@ export class ApiService {
   getDeal(id: number | string): Observable<DealDetail> {
     if (this.useMocks) return of(mockDealDetail(Number(id)));
     return this.http.get<DealDetail>(`${this.base}/deals/${id}`);
+  }
+
+  voteDeal(id: number | string, value: number): Observable<DealSocial> {
+    if (this.useMocks) return of({ temperature: value, hotVotes: value > 0 ? 1 : 0, coldVotes: value < 0 ? 1 : 0, commentsCount: 0, myVote: value });
+    return this.http.post<DealSocial>(`${this.base}/deals/${id}/vote`, { value, userId: 'demo' });
+  }
+
+  getDealComments(id: number | string): Observable<DealComment[]> {
+    if (this.useMocks) return of([]);
+    return this.http.get<DealComment[]>(`${this.base}/deals/${id}/comments`);
+  }
+
+  addDealComment(id: number | string, content: string, authorName = 'Utilisateur'): Observable<DealComment> {
+    if (this.useMocks) return of({ id: Date.now(), authorName, content, createdAt: new Date().toISOString() });
+    return this.http.post<DealComment>(`${this.base}/deals/${id}/comments`, { content, authorName, userId: 'demo' });
   }
 
   getMerchants(): Observable<MerchantTrust[]> {
