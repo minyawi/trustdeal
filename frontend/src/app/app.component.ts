@@ -27,16 +27,26 @@ import { SupabaseService } from './supabase.service';
 
         <div class="auth-box" style="position:relative;">
           @if (userEmail()) {
-            <button class="btn btn-ghost" type="button" (click)="menuOpen.set(!menuOpen())" style="display:flex;align-items:center;gap:8px;">
-              <span style="width:28px;height:28px;border-radius:50%;background:#2563eb;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;">{{ (userEmail() || 'U').charAt(0).toUpperCase() }}</span>
-              <span class="auth-user" style="max-width:160px;">{{ userEmail() }}</span>
+            <button class="btn btn-ghost" type="button" (click)="menuOpen.set(!menuOpen())" style="display:flex;align-items:center;gap:8px; padding:6px 10px;">
+              <span style="width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;">{{ displayName().charAt(0).toUpperCase() }}</span>
+              <span style="max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#111827; font-weight:600; font-size:14px;">{{ displayName() }}</span>
               <span style="color:#6b7280;">▾</span>
             </button>
             @if (menuOpen()) {
-              <div style="position:absolute; right:0; top:44px; background:#fff; border:1px solid #e5e7eb; border-radius:12px; box-shadow:0 10px 25px rgba(0,0,0,.08); min-width:220px; z-index:30; overflow:hidden;">
-                <div style="padding:10px 12px; border-bottom:1px solid #f1f5f9; font-size:12px; color:#6b7280;">Connecté<br><strong style="color:#111827;">{{ userEmail() }}</strong></div>
-                <a routerLink="/" [queryParams]="{submit:'1'}" (click)="menuOpen.set(false)" style="display:block; padding:10px 12px; color:#111827; text-decoration:none;">➕ Ajouter une offre</a>
-                <button type="button" (click)="logout(); menuOpen.set(false)" style="display:block; width:100%; text-align:left; padding:10px 12px; background:#fff; border:0; cursor:pointer; color:#dc2626;">Se déconnecter</button>
+              <div style="position:absolute; right:0; top:48px; background:#fff; border:1px solid #e5e7eb; border-radius:14px; box-shadow:0 12px 30px rgba(0,0,0,.10); min-width:260px; z-index:30; overflow:hidden;">
+                <div style="padding:14px; border-bottom:1px solid #f1f5f9; display:flex; gap:12px; align-items:center;">
+                  <div style="width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;">{{ displayName().charAt(0).toUpperCase() }}</div>
+                  <div style="min-width:0;">
+                    <div style="font-weight:700; color:#111827;">{{ displayName() }}</div>
+                    <div style="font-size:12px; color:#6b7280; overflow:hidden; text-overflow:ellipsis;">{{ userEmail() }}</div>
+                    <div style="margin-top:4px;"><span style="font-size:11px; background:#eff6ff; color:#2563eb; padding:2px 8px; border-radius:999px;">Membre TrustDeal</span></div>
+                  </div>
+                </div>
+                <a routerLink="/" [queryParams]="{submit:'1'}" (click)="menuOpen.set(false)" style="display:block; padding:11px 14px; color:#111827; text-decoration:none;">➕ Poster un deal</a>
+                <a routerLink="/interests" (click)="menuOpen.set(false)" style="display:block; padding:11px 14px; color:#111827; text-decoration:none;">⭐ Mes intérêts</a>
+                <a routerLink="/merchants" (click)="menuOpen.set(false)" style="display:block; padding:11px 14px; color:#111827; text-decoration:none;">🛡️ Vendeurs de confiance</a>
+                <div style="border-top:1px solid #f1f5f9;"></div>
+                <button type="button" (click)="logout(); menuOpen.set(false)" style="display:block; width:100%; text-align:left; padding:11px 14px; background:#fff; border:0; cursor:pointer; color:#dc2626;">Se déconnecter</button>
               </div>
             }
           } @else {
@@ -85,6 +95,13 @@ export class AppComponent implements OnInit {
   readonly showLogin = signal(false);
   readonly authMessage = signal<string | null>(null);
   readonly menuOpen = signal(false);
+
+  displayName(): string {
+    const email = this.userEmail();
+    if (!email) return 'Utilisateur';
+    const name = email.split('@')[0] || 'Utilisateur';
+    return name.length > 24 ? name.slice(0, 24) : name;
+  }
 
   constructor(private readonly supabase: SupabaseService) {}
 

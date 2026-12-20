@@ -138,17 +138,17 @@ import { Deal, Interest } from '../models';
       }
 
       @if (showSubmit()) {
-      <div class="card panel" style="margin-top:16px;">
+      <div class="card panel" style="margin-top:16px; border:1px solid #dbe4ff; background:#f8faff;">
         <div style="display:flex; justify-content:space-between; gap:12px; align-items:center; flex-wrap:wrap;">
           <div>
-            <h3 style="margin:0 0 4px;">Proposer un deal</h3>
-            <p class="small muted" style="margin:0;">{{ currentUser() ? 'Publication en tant que ' + currentUser() : 'Connecte-toi depuis le menu en haut pour publier.' }}</p>
+            <h3 style="margin:0 0 4px; color:#111827;">Poster un deal</h3>
+            <p class="small muted" style="margin:0;">{{ currentUser() ? 'Publié par ' + currentUser() : 'Connecte-toi depuis le menu en haut.' }}</p>
           </div>
           <button class="btn btn-ghost" type="button" (click)="showSubmit.set(false)">Fermer</button>
         </div>
         @if (currentUser()) {
           <div style="margin-top:14px; display:grid; gap:10px;">
-            <div class="notice" style="margin:0;">L'offre est acceptée seulement si elle n'existe pas déjà et si c'est un vrai bon deal (prix barré + remise >= 20%).</div>
+            <div class="notice" style="margin:0;">Accepté uniquement si l'offre n'existe pas déjà et si la remise est réelle (ancien prix + remise >= 20%).</div>
             <input class="input" placeholder="Titre du deal" [ngModel]="sTitle()" (ngModelChange)="sTitle.set($event)" />
             <input class="input" placeholder="URL du produit (https://...)" [ngModel]="sUrl()" (ngModelChange)="sUrl.set($event)" />
             <div style="display:grid; grid-template-columns: repeat(auto-fit,minmax(160px,1fr)); gap:10px;">
@@ -162,10 +162,8 @@ import { Deal, Interest } from '../models';
             </div>
             <input class="input" placeholder="Image URL (optionnel)" [ngModel]="sImageUrl()" (ngModelChange)="sImageUrl.set($event)" />
             <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-              <button class="btn btn-primary" type="button" (click)="submitDeal()" [disabled]="submitBusy()">{{ submitBusy() ? 'Vérification…' : 'Soumettre le deal' }}</button>
-              @if (submitMsg()) {
-                <span [style.color]="submitOk() ? '#16a34a' : '#dc2626'" style="font-size:13px;">{{ submitMsg() }}</span>
-              }
+              <button class="btn btn-primary" type="button" (click)="submitDeal()" [disabled]="submitBusy()">{{ submitBusy() ? 'Vérification…' : 'Poster le deal' }}</button>
+              @if (submitMsg()) { <span [style.color]="submitOk() ? '#16a34a' : '#dc2626'" style="font-size:13px;">{{ submitMsg() }}</span> }
             </div>
           </div>
         } @else {
@@ -186,6 +184,7 @@ import { Deal, Interest } from '../models';
           </p>
         </div>
         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+          <button class="btn btn-primary" type="button" (click)="showSubmit.set(!showSubmit())" title="Poster un deal">+ Poster</button>
           <button class="btn btn-ghost" type="button" (click)="load(page())" [disabled]="loading()">
             {{ loading() ? 'Chargement…' : 'Rafraîchir' }}
           </button>
