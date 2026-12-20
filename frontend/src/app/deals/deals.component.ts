@@ -137,6 +137,47 @@ import { Deal, Interest } from '../models';
         </div>
       }
 
+      <div class="card panel" style="margin-top:16px;">
+        <div style="display:flex; justify-content:space-between; gap:12px; align-items:center; flex-wrap:wrap;">
+          <div>
+            <h3 style="margin:0 0 4px;">Communauté</h3>
+            <p class="small muted" style="margin:0;">{{ currentUser() ? 'Connecté : ' + currentUser() : 'Connecte-toi pour proposer un deal.' }}</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            @if (currentUser()) {
+              <button class="btn btn-primary" type="button" (click)="showSubmit.set(!showSubmit())">{{ showSubmit() ? 'Fermer' : '➕ Proposer un deal' }}</button>
+              <button class="btn btn-ghost" type="button" (click)="logout()">Déconnexion</button>
+            } @else {
+              <button class="btn btn-primary" type="button" (click)="login()">Se connecter</button>
+            }
+          </div>
+        </div>
+
+        @if (showSubmit() && currentUser()) {
+          <div style="margin-top:14px; display:grid; gap:10px;">
+            <div class="notice" style="margin:0;">L'offre est acceptée seulement si elle n'existe pas déjà et si c'est un vrai bon deal (prix barré + remise >= 20%).</div>
+            <input class="input" placeholder="Titre du deal" [ngModel]="sTitle()" (ngModelChange)="sTitle.set($event)" />
+            <input class="input" placeholder="URL du produit (https://...)" [ngModel]="sUrl()" (ngModelChange)="sUrl.set($event)" />
+            <div style="display:grid; grid-template-columns: repeat(auto-fit,minmax(160px,1fr)); gap:10px;">
+              <input class="input" type="number" step="0.01" placeholder="Prix actuel (€)" [ngModel]="sPrice()" (ngModelChange)="sPrice.set($event)" />
+              <input class="input" type="number" step="0.01" placeholder="Ancien prix barré (€)" [ngModel]="sListPrice()" (ngModelChange)="sListPrice.set($event)" />
+              <input class="input" placeholder="Marchand (optionnel)" [ngModel]="sMerchant()" (ngModelChange)="sMerchant.set($event)" />
+              <select class="select" [ngModel]="sCategory()" (ngModelChange)="sCategory.set($event)">
+                <option value="">Catégorie (optionnel)</option>
+                @for (cat of categories; track cat) { <option [value]="cat">{{ cat }}</option> }
+              </select>
+            </div>
+            <input class="input" placeholder="Image URL (optionnel)" [ngModel]="sImageUrl()" (ngModelChange)="sImageUrl.set($event)" />
+            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+              <button class="btn btn-primary" type="button" (click)="submitDeal()" [disabled]="submitBusy()">{{ submitBusy() ? 'Vérification…' : 'Soumettre le deal' }}</button>
+              @if (submitMsg()) {
+                <span [style.color]="submitOk() ? '#16a34a' : '#dc2626'" style="font-size:13px;">{{ submitMsg() }}</span>
+              }
+            </div>
+          </div>
+        }
+      </div>
+
       <div class="section-head">
         <div>
           <h2>{{ promoOnly() ? 'Promotions vérifiées' : 'Catalogue complet' }}</h2>
@@ -308,6 +349,19 @@ export class DealsComponent {
   readonly alertsEnabled = signal(false);
   private alertSource: EventSource | null = null;
 
+  readonly currentUser = signal<string>(localStorage.getItem('trustdeal_user') || '');
+  readonly showSubmit = signal(false);
+  readonly submitBusy = signal(false);
+  readonly submitMsg = signal<string | null>(null);
+  readonly submitOk = signal<boolean | null>(null);
+  readonly sTitle = signal('');
+  readonly sUrl = signal('');
+  readonly sPrice = signal<number | null>(null);
+  readonly sListPrice = signal<number | null>(null);
+  readonly sMerchant = signal('');
+  readonly sCategory = signal('');
+  readonly sImageUrl = signal('');
+
   readonly page = signal(0);
   readonly pageSize = 20;
   readonly total = signal(0);
@@ -394,6 +448,49 @@ export class DealsComponent {
           this.loading.set(false);
         },
       });
+  }
+
+  login(): void {
+    const name = prompt('Ton pseudo (pour publier un deal) :', this.currentUser() || '');
+    if (name === null) return;
+    const v = name.trim();
+    if (!v) { localStorage.removeItem('trustdeal_user'); this.currentUser.set(''); return; }
+    localStorage.setItem('trustdeal_user', v);
+    this.currentUser.set(v);
+  }
+
+  logout(): void {
+    localStorage.removeItem('trustdeal_user');
+    this.currentUser.set('');
+    this.showSubmit.set(false);
+  }
+
+  submitDeal(): void {
+    if (!this.currentUser()) { this.submitOk.set(false); this.submitMsg.set('Connecte-toi pour proposer un deal.'); return; }
+    this.submitBusy.set(true); this.submitMsg.set(null); this.submitOk.set(null);
+    this.api.submitDeal({
+      title: this.sTitle().trim(),
+      url: this.sUrl().trim(),
+      price: this.sPrice(),
+      listPrice: this.sListPrice(),
+      merchantName: this.sMerchant().trim() || null,
+      category: this.sCategory() || null,
+      imageUrl: this.sImageUrl().trim() || null
+    }, this.currentUser()).subscribe({
+      next: (res) => {
+        this.submitBusy.set(false);
+        this.submitOk.set(!!res?.accepted);
+        this.submitMsg.set(res?.message || (res?.accepted ? 'Deal ajouté.' : 'Deal refusé.'));
+        if (res?.accepted) {
+          this.sTitle.set(''); this.sUrl.set(''); this.sPrice.set(null); this.sListPrice.set(null); this.sMerchant.set(''); this.sImageUrl.set('');
+          this.load(0);
+        }
+      },
+      error: (e) => {
+        this.submitBusy.set(false); this.submitOk.set(false);
+        this.submitMsg.set(e?.error?.message || "Erreur lors de la soumission du deal.");
+      }
+    });
   }
 
   toggleAlerts(): void {

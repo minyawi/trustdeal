@@ -93,6 +93,11 @@ export class ApiService {
     return this.http.get<DealComment[]>(`${this.base}/deals/${id}/comments`);
   }
 
+  submitDeal(payload: any, userId: string): Observable<any> {
+    if (this.useMocks) return of({ accepted: true, offerId: 999, discountPct: 30, message: 'Deal accepté (mock).' });
+    return this.http.post<any>(`${this.base}/deals/submit?userId=${encodeURIComponent(userId)}`, payload);
+  }
+
   addDealComment(id: number | string, content: string, authorName = 'Utilisateur', parentId?: number | null): Observable<DealComment> {
     if (this.useMocks) return of({ id: Date.now(), authorName, content, createdAt: new Date().toISOString(), parentId: parentId ?? null, likes: 0, likedByMe: false });
     return this.http.post<DealComment>(`${this.base}/deals/${id}/comments`, { content, authorName, userId: 'demo', parentId: parentId ?? null });
