@@ -124,20 +124,6 @@ import { Deal, Interest } from '../models';
         <button class="btn btn-ghost" type="button" (click)="reset()">Réinitialiser</button>
       </div>
 
-      @if (interests().length > 0) {
-        <div style="margin: 14px 0 0; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-          <span class="small muted">Mes intérêts :</span>
-          @for (it of interests(); track it.id) {
-            <button type="button" class="btn btn-ghost"
-              [style.border-color]="selectedInterest() === it.id ? '#2563eb' : ''"
-              [style.color]="selectedInterest() === it.id ? '#2563eb' : ''"
-              (click)="applyInterest(it)">
-              {{ it.value }}
-            </button>
-          }
-        </div>
-      }
-
       @if (showSubmit()) {
         <div style="position:fixed; inset:0; background:rgba(15,23,42,.45); display:flex; align-items:center; justify-content:center; padding:20px; z-index:1000;" (click)="showSubmit.set(false)">
           <div class="card panel" style="width:min(760px,100%); max-height:90vh; overflow:auto; background:#fff; border-radius:18px; box-shadow:0 20px 60px rgba(0,0,0,.2);" (click)="$event.stopPropagation()">
