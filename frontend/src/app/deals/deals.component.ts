@@ -152,6 +152,9 @@ import { Deal, Interest } from '../models';
           <button class="btn btn-ghost" type="button" (click)="load(page())" [disabled]="loading()">
             {{ loading() ? 'Chargement…' : 'Rafraîchir' }}
           </button>
+          <button class="btn btn-ghost" type="button" (click)="toggleAlerts()">
+            {{ alertsEnabled() ? '🔔 Alertes actives' : '🔕 Activer alertes' }}
+          </button>
           <button class="btn btn-ghost" type="button" (click)="reset()">Réinitialiser</button>
         </div>
       </div>
@@ -302,6 +305,8 @@ export class DealsComponent {
   readonly sources = signal<string[]>([]);
   readonly interests = signal<Interest[]>([]);
   readonly selectedInterest = signal<number | null>(null);
+  readonly alertsEnabled = signal(false);
+  private alertSource: EventSource | null = null;
 
   readonly page = signal(0);
   readonly pageSize = 20;
@@ -389,6 +394,39 @@ export class DealsComponent {
           this.loading.set(false);
         },
       });
+  }
+
+  toggleAlerts(): void {
+    if (this.alertsEnabled()) {
+      this.alertSource?.close();
+      this.alertSource = null;
+      this.alertsEnabled.set(false);
+      return;
+    }
+    if (!("Notification" in window)) {
+      this.error.set("Les notifications ne sont pas supportées par ce navigateur.");
+      return;
+    }
+    Notification.requestPermission().then((perm) => {
+      if (perm !== 'granted') {
+        this.error.set("Permission notification refusée.");
+        return;
+      }
+      this.alertSource?.close();
+      this.alertSource = new EventSource('/api/alerts/stream');
+      this.alertSource.addEventListener('deal', (ev: MessageEvent) => {
+        try {
+          const d = JSON.parse(ev.data);
+          const n = new Notification('🔥 Nouveau deal hot', { body: `${d.title} — ${d.merchant} (${d.price}€)` });
+          n.onclick = () => window.focus();
+          this.load(this.page());
+        } catch {}
+      });
+      this.alertSource.onerror = () => {
+        // navigateur reconnecte automatiquement; on garde l'état
+      };
+      this.alertsEnabled.set(true);
+    });
   }
 
   reset(): void {

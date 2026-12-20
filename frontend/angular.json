@@ -20,7 +20,9 @@
             ],
             "tsConfig": "tsconfig.app.json",
             "assets": [
-              "src/_redirects"
+              "src/_redirects",
+              "src/manifest.webmanifest",
+              "src/sw.js"
             ],
             "styles": [
               "src/styles.css"
