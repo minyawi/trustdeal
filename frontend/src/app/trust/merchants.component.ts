@@ -35,7 +35,7 @@ import { MerchantTrust } from '../models';
                   <div class="domain">{{ merchant.domain }}</div>
                 </div>
                 <span class="badge" [class]="'badge ' + trustClass(merchant.trust.level)">
-                  {{ merchant.trust.level }}
+                  {{ trustLabel(merchant.trust.level) }}
                 </span>
               </div>
 
@@ -104,6 +104,12 @@ export class MerchantsComponent {
     if (level === 'FAIBLE') return 'good';
     if (level === 'MOYEN') return 'warn';
     return 'bad';
+  }
+
+  trustLabel(level: string): string {
+    if (level === 'FAIBLE') return 'Confiance élevée';
+    if (level === 'MOYEN') return 'Confiance moyenne';
+    return 'Confiance à vérifier';
   }
 
   barClass(score: number): string {
