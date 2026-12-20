@@ -29,8 +29,8 @@ public class DealCommunityController {
     }
 
     @GetMapping("/{id}/comments")
-    public List<DealCommentDto> comments(@PathVariable Long id) {
-        return communityService.getComments(id);
+    public List<DealCommentDto> comments(@PathVariable Long id, @RequestParam(required = false) String userId) {
+        return communityService.getComments(id, userId == null ? "demo" : userId);
     }
 
     @PostMapping("/{id}/comments")
@@ -38,6 +38,16 @@ public class DealCommunityController {
         String userId = body != null && body.get("userId") != null ? String.valueOf(body.get("userId")) : "demo";
         String author = body != null && body.get("authorName") != null ? String.valueOf(body.get("authorName")) : "Utilisateur";
         String content = body != null && body.get("content") != null ? String.valueOf(body.get("content")) : "";
-        return communityService.addComment(id, userId, author, content);
+        Long parentId = null;
+        if (body != null && body.get("parentId") != null) {
+            try { parentId = Long.valueOf(String.valueOf(body.get("parentId"))); } catch (Exception ignored) {}
+        }
+        return communityService.addComment(id, userId, author, content, parentId);
+    }
+
+    @PostMapping("/{id}/comments/{commentId}/like")
+    public DealCommentDto likeComment(@PathVariable Long id, @PathVariable Long commentId, @RequestBody(required = false) Map<String, Object> body) {
+        String userId = body != null && body.get("userId") != null ? String.valueOf(body.get("userId")) : "demo";
+        return communityService.toggleLike(id, commentId, userId);
     }
 }

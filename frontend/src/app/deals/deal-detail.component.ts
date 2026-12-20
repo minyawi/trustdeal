@@ -117,8 +117,8 @@ import { DealDetail } from '../models';
                 @if (commentError()) { <div class="small" style="color:#dc2626">{{ commentError() }}</div> }
               </div>
 
-              <div style="margin-top:18px; display:grid; gap:12px;">
-                @for (c of (d.comments ?? []); track c.id) {
+              <div style="margin-top:18px; display:grid; gap:14px;">
+                @for (c of rootComments(); track c.id) {
                   <div style="border:1px solid #e6e8ee; border-radius:14px; padding:14px; background:#ffffff; box-shadow:0 1px 2px rgba(15,23,42,.04);">
                     <div style="display:flex; gap:12px; align-items:flex-start;">
                       <div style="width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex:0 0 38px;">
@@ -133,6 +133,48 @@ import { DealDetail } from '../models';
                           <span style="font-size:12px; color:#6b7280;">{{ c.createdAt | date:'dd/MM/yyyy à HH:mm' }}</span>
                         </div>
                         <p style="margin:8px 0 0; white-space:pre-wrap; color:#1f2937; line-height:1.55; font-size:14px;">{{ c.content }}</p>
+                        <div style="display:flex; gap:10px; margin-top:10px; align-items:center; flex-wrap:wrap;">
+                          <button type="button" class="btn btn-ghost" style="padding:6px 10px; font-size:12px;" (click)="likeComment(c.id)">
+                            {{ c.likedByMe ? '❤️' : '🤍' }} J'aime {{ c.likes || 0 }}
+                          </button>
+                          <button type="button" class="btn btn-ghost" style="padding:6px 10px; font-size:12px;" (click)="startReply(c.id)">💬 Répondre</button>
+                        </div>
+
+                        @if (replyTo() === c.id) {
+                          <div style="margin-top:10px; display:grid; gap:8px;">
+                            <textarea class="input" rows="2" style="color:#111827; background:#fff;" [ngModel]="replyText()" (ngModelChange)="replyText.set($event)" placeholder="Votre réponse..."></textarea>
+                            <div style="display:flex; gap:8px;">
+                              <button type="button" class="btn btn-primary" style="padding:7px 12px; font-size:12px;" (click)="submitReply(c.id)" [disabled]="commentBusy() || !replyText().trim()">Répondre</button>
+                              <button type="button" class="btn btn-ghost" style="padding:7px 12px; font-size:12px;" (click)="replyTo.set(null)">Annuler</button>
+                            </div>
+                          </div>
+                        }
+
+                        @if (repliesFor(c.id).length > 0) {
+                          <div style="margin-top:12px; display:grid; gap:10px; padding-left:10px; border-left:2px solid #e5e7eb;">
+                            @for (r of repliesFor(c.id); track r.id) {
+                              <div style="background:#f9fafb; border:1px solid #eef0f3; border-radius:12px; padding:10px 12px;">
+                                <div style="display:flex; gap:10px; align-items:flex-start;">
+                                  <div style="width:30px;height:30px;border-radius:50%;background:#e5e7eb;color:#374151;display:flex;align-items:center;justify-content:center;font-weight:700;flex:0 0 30px;font-size:12px;">
+                                    {{ (r.authorName || 'U').charAt(0).toUpperCase() }}
+                                  </div>
+                                  <div style="flex:1; min-width:0;">
+                                    <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                                      <strong style="color:#111827; font-size:13px;">{{ r.authorName || 'Utilisateur' }}</strong>
+                                      <span style="font-size:11px; color:#6b7280;">{{ r.createdAt | date:'dd/MM/yyyy à HH:mm' }}</span>
+                                    </div>
+                                    <p style="margin:6px 0 0; white-space:pre-wrap; color:#1f2937; line-height:1.5; font-size:13px;">{{ r.content }}</p>
+                                    <div style="margin-top:8px;">
+                                      <button type="button" class="btn btn-ghost" style="padding:4px 8px; font-size:11px;" (click)="likeComment(r.id)">
+                                        {{ r.likedByMe ? '❤️' : '🤍' }} J'aime {{ r.likes || 0 }}
+                                      </button>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            }
+                          </div>
+                        }
                       </div>
                     </div>
                   </div>
@@ -256,6 +298,8 @@ export class DealDetailComponent {
   readonly authorName = signal('');
   readonly commentBusy = signal(false);
   readonly commentError = signal<string | null>(null);
+  readonly replyTo = signal<number | null>(null);
+  readonly replyText = signal('');
 
   readonly chartMin = computed(() => {
     const history = this.detail()?.history ?? [];
@@ -351,15 +395,23 @@ export class DealDetailComponent {
     });
   }
 
+  rootComments(): any[] {
+    return (this.detail()?.comments ?? []).filter((c: any) => !c.parentId);
+  }
+
+  repliesFor(commentId: number): any[] {
+    return (this.detail()?.comments ?? []).filter((c: any) => c.parentId === commentId).slice().reverse();
+  }
+
   submitComment(): void {
     const d = this.detail();
     const content = this.commentText().trim();
     if (!d || !content) return;
     this.commentBusy.set(true);
     this.commentError.set(null);
-    this.api.addDealComment(d.deal.offerId, content, this.authorName().trim() || 'Utilisateur').subscribe({
+    this.api.addDealComment(d.deal.offerId, content, this.authorName().trim() || 'Utilisateur', null).subscribe({
       next: (comment) => {
-        const comments = [comment, ...(d.comments ?? [])];
+        const comments = [comment, ...(this.detail()?.comments ?? [])];
         const social = d.social ? { ...d.social, commentsCount: (d.social.commentsCount ?? 0) + 1 } : d.social;
         this.detail.set({ ...this.detail()!, comments, social });
         this.commentText.set('');
@@ -368,6 +420,43 @@ export class DealDetailComponent {
       error: () => {
         this.commentError.set("Impossible d'ajouter le commentaire.");
         this.commentBusy.set(false);
+      }
+    });
+  }
+
+  startReply(commentId: number): void {
+    this.replyTo.set(this.replyTo() === commentId ? null : commentId);
+    this.replyText.set('');
+  }
+
+  submitReply(parentId: number): void {
+    const d = this.detail();
+    const content = this.replyText().trim();
+    if (!d || !content) return;
+    this.commentBusy.set(true);
+    this.api.addDealComment(d.deal.offerId, content, this.authorName().trim() || 'Utilisateur', parentId).subscribe({
+      next: (comment) => {
+        const comments = [comment, ...(this.detail()?.comments ?? [])];
+        const social = d.social ? { ...d.social, commentsCount: (d.social.commentsCount ?? 0) + 1 } : d.social;
+        this.detail.set({ ...this.detail()!, comments, social });
+        this.replyText.set('');
+        this.replyTo.set(null);
+        this.commentBusy.set(false);
+      },
+      error: () => {
+        this.commentError.set("Impossible d'ajouter la réponse.");
+        this.commentBusy.set(false);
+      }
+    });
+  }
+
+  likeComment(commentId: number): void {
+    const d = this.detail();
+    if (!d) return;
+    this.api.likeDealComment(d.deal.offerId, commentId).subscribe({
+      next: (updated) => {
+        const comments = (this.detail()?.comments ?? []).map((c: any) => c.id === updated.id ? { ...c, likes: updated.likes, likedByMe: updated.likedByMe } : c);
+        this.detail.set({ ...this.detail()!, comments });
       }
     });
   }

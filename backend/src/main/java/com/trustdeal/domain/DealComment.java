@@ -21,6 +21,10 @@ public class DealComment {
     @JoinColumn(name = "offer_id")
     private Offer offer;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "parent_id")
+    private DealComment parent;
+
     @Column(name = "user_id")
     private String userId = "demo";
 

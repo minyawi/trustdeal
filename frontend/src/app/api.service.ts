@@ -93,9 +93,14 @@ export class ApiService {
     return this.http.get<DealComment[]>(`${this.base}/deals/${id}/comments`);
   }
 
-  addDealComment(id: number | string, content: string, authorName = 'Utilisateur'): Observable<DealComment> {
-    if (this.useMocks) return of({ id: Date.now(), authorName, content, createdAt: new Date().toISOString() });
-    return this.http.post<DealComment>(`${this.base}/deals/${id}/comments`, { content, authorName, userId: 'demo' });
+  addDealComment(id: number | string, content: string, authorName = 'Utilisateur', parentId?: number | null): Observable<DealComment> {
+    if (this.useMocks) return of({ id: Date.now(), authorName, content, createdAt: new Date().toISOString(), parentId: parentId ?? null, likes: 0, likedByMe: false });
+    return this.http.post<DealComment>(`${this.base}/deals/${id}/comments`, { content, authorName, userId: 'demo', parentId: parentId ?? null });
+  }
+
+  likeDealComment(dealId: number | string, commentId: number): Observable<DealComment> {
+    if (this.useMocks) return of({ id: commentId, authorName: '', content: '', createdAt: new Date().toISOString(), likes: 1, likedByMe: true });
+    return this.http.post<DealComment>(`${this.base}/deals/${dealId}/comments/${commentId}/like`, { userId: 'demo' });
   }
 
   getMerchants(): Observable<MerchantTrust[]> {

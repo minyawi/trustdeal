@@ -58,9 +58,12 @@ export interface DealSocial {
 
 export interface DealComment {
   id: number;
+  parentId?: number | null;
   authorName: string;
   content: string;
   createdAt: string;
+  likes?: number;
+  likedByMe?: boolean;
 }
 
 export interface DealDetail {

@@ -13,3 +13,5 @@ databaseChangeLog:
       file: db/changelog/006-more-known-merchants.sql
   - include:
       file: db/changelog/007-deal-community.sql
+  - include:
+      file: db/changelog/008-comment-replies-likes.sql
