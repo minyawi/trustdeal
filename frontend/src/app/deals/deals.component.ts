@@ -121,6 +121,7 @@ import { Deal, Interest } from '../models';
         <button class="btn" type="button" (click)="load(0)" [disabled]="loading()">
           {{ loading() ? 'Analyse…' : 'Filtrer' }}
         </button>
+        <button class="btn btn-ghost" type="button" (click)="reset()">Réinitialiser</button>
       </div>
 
       @if (interests().length > 0) {
@@ -190,7 +191,6 @@ import { Deal, Interest } from '../models';
           <button class="btn btn-ghost" type="button" (click)="load(page())" [disabled]="loading()">
             {{ loading() ? 'Chargement…' : 'Rafraîchir' }}
           </button>
-          <button class="btn btn-ghost" type="button" (click)="reset()">Réinitialiser</button>
         </div>
       </div>
 
