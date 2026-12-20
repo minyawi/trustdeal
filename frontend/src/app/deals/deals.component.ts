@@ -141,12 +141,22 @@ import { Deal, Interest } from '../models';
         <div style="display:flex; justify-content:space-between; gap:12px; align-items:center; flex-wrap:wrap;">
           <div>
             <h3 style="margin:0 0 4px;">Communauté</h3>
-            <p class="small muted" style="margin:0;">{{ currentUser() ? 'Connecté : ' + currentUser() : 'Connecte-toi pour proposer un deal.' }}</p>
+            <p class="small muted" style="margin:0;">{{ currentUser() ? 'Bienvenue, ' + currentUser() : 'Connecte-toi pour proposer un deal.' }}</p>
           </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <div style="position:relative;">
             @if (currentUser()) {
-              <button class="btn btn-primary" type="button" (click)="showSubmit.set(!showSubmit())">{{ showSubmit() ? 'Fermer' : '➕ Proposer un deal' }}</button>
-              <button class="btn btn-ghost" type="button" (click)="logout()">Déconnexion</button>
+              <button class="btn btn-ghost" type="button" (click)="userMenuOpen.set(!userMenuOpen())" style="display:flex; align-items:center; gap:8px;">
+                <span style="width:28px;height:28px;border-radius:50%;background:#2563eb;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;">{{ currentUser().charAt(0).toUpperCase() }}</span>
+                <span style="color:#111827; font-weight:600;">{{ currentUser() }}</span>
+                <span style="color:#6b7280;">▾</span>
+              </button>
+              @if (userMenuOpen()) {
+                <div style="position:absolute; right:0; top:44px; background:#fff; border:1px solid #e5e7eb; border-radius:12px; box-shadow:0 10px 25px rgba(0,0,0,.08); min-width:220px; z-index:20; overflow:hidden;">
+                  <div style="padding:10px 12px; border-bottom:1px solid #f1f5f9; font-size:12px; color:#6b7280;">Connecté en tant que<br><strong style="color:#111827;">{{ currentUser() }}</strong></div>
+                  <button type="button" (click)="showSubmit.set(true); userMenuOpen.set(false)" style="display:block; width:100%; text-align:left; padding:10px 12px; background:#fff; border:0; cursor:pointer; color:#111827;">➕ Ajouter une offre</button>
+                  <button type="button" (click)="logout(); userMenuOpen.set(false)" style="display:block; width:100%; text-align:left; padding:10px 12px; background:#fff; border:0; cursor:pointer; color:#dc2626;">Se déconnecter</button>
+                </div>
+              }
             } @else {
               <button class="btn btn-primary" type="button" (click)="login()">Se connecter</button>
             }
@@ -348,6 +358,8 @@ export class DealsComponent {
   readonly selectedInterest = signal<number | null>(null);
   readonly alertsEnabled = signal(false);
   private alertSource: EventSource | null = null;
+
+  readonly userMenuOpen = signal(false);
 
   readonly currentUser = signal<string>(localStorage.getItem('trustdeal_user') || '');
   readonly showSubmit = signal(false);
