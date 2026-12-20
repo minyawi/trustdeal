@@ -25,13 +25,23 @@ import { SupabaseService } from './supabase.service';
           <a routerLink="/interests" routerLinkActive="active">Mes intérêts</a>
         </nav>
 
-        <div class="auth-box">
+        <div class="auth-box" style="position:relative;">
           @if (userEmail()) {
-            <span class="auth-user">{{ userEmail() }}</span>
-            <button class="btn btn-ghost" type="button" (click)="logout()">Se déconnecter</button>
+            <button class="btn btn-ghost" type="button" (click)="menuOpen.set(!menuOpen())" style="display:flex;align-items:center;gap:8px;">
+              <span style="width:28px;height:28px;border-radius:50%;background:#2563eb;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;">{{ (userEmail() || 'U').charAt(0).toUpperCase() }}</span>
+              <span class="auth-user" style="max-width:160px;">{{ userEmail() }}</span>
+              <span style="color:#6b7280;">▾</span>
+            </button>
+            @if (menuOpen()) {
+              <div style="position:absolute; right:0; top:44px; background:#fff; border:1px solid #e5e7eb; border-radius:12px; box-shadow:0 10px 25px rgba(0,0,0,.08); min-width:220px; z-index:30; overflow:hidden;">
+                <div style="padding:10px 12px; border-bottom:1px solid #f1f5f9; font-size:12px; color:#6b7280;">Connecté<br><strong style="color:#111827;">{{ userEmail() }}</strong></div>
+                <a routerLink="/" [queryParams]="{submit:'1'}" (click)="menuOpen.set(false)" style="display:block; padding:10px 12px; color:#111827; text-decoration:none;">➕ Ajouter une offre</a>
+                <button type="button" (click)="logout(); menuOpen.set(false)" style="display:block; width:100%; text-align:left; padding:10px 12px; background:#fff; border:0; cursor:pointer; color:#dc2626;">Se déconnecter</button>
+              </div>
+            }
           } @else {
             <button class="btn btn-ghost" type="button" (click)="showLogin.set(!showLogin())">
-              Connexion Supabase
+              Connexion
             </button>
           }
         </div>
@@ -74,13 +84,20 @@ export class AppComponent implements OnInit {
   readonly userEmail = signal<string | null>(null);
   readonly showLogin = signal(false);
   readonly authMessage = signal<string | null>(null);
+  readonly menuOpen = signal(false);
 
   constructor(private readonly supabase: SupabaseService) {}
 
   async ngOnInit() {
     const session = await this.supabase.getSession();
-    this.userEmail.set(session?.user?.email ?? null);
-    this.supabase.onAuthChange((s) => this.userEmail.set(s?.user?.email ?? null));
+    const email = session?.user?.email ?? null;
+    this.userEmail.set(email);
+    if (email) localStorage.setItem('trustdeal_user', email); else localStorage.removeItem('trustdeal_user');
+    this.supabase.onAuthChange((s) => {
+      const e = s?.user?.email ?? null;
+      this.userEmail.set(e);
+      if (e) localStorage.setItem('trustdeal_user', e); else localStorage.removeItem('trustdeal_user');
+    });
   }
 
   async login() {
@@ -100,5 +117,6 @@ export class AppComponent implements OnInit {
     await this.supabase.signOut();
     this.userEmail.set(null);
     this.authMessage.set(null);
+    localStorage.removeItem('trustdeal_user');
   }
 }
