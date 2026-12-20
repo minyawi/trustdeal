@@ -108,26 +108,38 @@ import { DealDetail } from '../models';
               </div>
 
               <div style="margin-top:16px; display:grid; gap:10px;">
-                <label class="small muted" for="comment">Ajouter un commentaire</label>
-                <textarea id="comment" class="input" rows="3" [ngModel]="commentText()" (ngModelChange)="commentText.set($event)" placeholder="Partage ton avis sur ce deal (prix, livraison, fiabilité...)"></textarea>
+                <label style="font-size:13px; font-weight:600; color:#374151;" for="comment">Ajouter un commentaire</label>
+                <textarea id="comment" class="input" rows="3" style="color:#111827; background:#fff;" [ngModel]="commentText()" (ngModelChange)="commentText.set($event)" placeholder="Partage ton avis sur ce deal (prix, livraison, fiabilité...)"></textarea>
                 <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                  <input class="input" style="max-width:220px" [ngModel]="authorName()" (ngModelChange)="authorName.set($event)" placeholder="Ton nom (optionnel)" />
+                  <input class="input" style="max-width:220px; color:#111827; background:#fff;" [ngModel]="authorName()" (ngModelChange)="authorName.set($event)" placeholder="Ton nom (optionnel)" />
                   <button class="btn btn-primary" type="button" (click)="submitComment()" [disabled]="commentBusy() || !commentText().trim()">{{ commentBusy() ? 'Envoi…' : 'Publier' }}</button>
                 </div>
                 @if (commentError()) { <div class="small" style="color:#dc2626">{{ commentError() }}</div> }
               </div>
 
-              <div style="margin-top:16px; display:grid; gap:10px;">
+              <div style="margin-top:18px; display:grid; gap:12px;">
                 @for (c of (d.comments ?? []); track c.id) {
-                  <div style="border:1px solid #e5e7eb; border-radius:10px; padding:10px 12px; background:#fafafa;">
-                    <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-                      <strong>{{ c.authorName || 'Utilisateur' }}</strong>
-                      <span class="small muted">{{ c.createdAt | date:'dd/MM/yyyy HH:mm' }}</span>
+                  <div style="border:1px solid #e6e8ee; border-radius:14px; padding:14px; background:#ffffff; box-shadow:0 1px 2px rgba(15,23,42,.04);">
+                    <div style="display:flex; gap:12px; align-items:flex-start;">
+                      <div style="width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex:0 0 38px;">
+                        {{ (c.authorName || 'U').charAt(0).toUpperCase() }}
+                      </div>
+                      <div style="flex:1; min-width:0;">
+                        <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center;">
+                          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                            <strong style="color:#111827; font-size:14px;">{{ c.authorName || 'Utilisateur' }}</strong>
+                            <span style="font-size:12px; color:#6b7280; background:#f3f4f6; padding:2px 8px; border-radius:999px;">Membre</span>
+                          </div>
+                          <span style="font-size:12px; color:#6b7280;">{{ c.createdAt | date:'dd/MM/yyyy à HH:mm' }}</span>
+                        </div>
+                        <p style="margin:8px 0 0; white-space:pre-wrap; color:#1f2937; line-height:1.55; font-size:14px;">{{ c.content }}</p>
+                      </div>
                     </div>
-                    <p style="margin:6px 0 0; white-space:pre-wrap; color:#1f2937;">{{ c.content }}</p>
                   </div>
                 } @empty {
-                  <p class="small muted" style="margin:0; color:#4b5563;">Aucun commentaire pour le moment. Sois le premier à donner ton avis.</p>
+                  <div style="border:1px dashed #d1d5db; border-radius:14px; padding:18px; background:#fafafa; color:#4b5563;">
+                    Aucun commentaire pour le moment. Sois le premier à donner ton avis.
+                  </div>
                 }
               </div>
             </section>
