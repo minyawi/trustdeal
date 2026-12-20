@@ -43,10 +43,13 @@ import { SupabaseService } from './supabase.service';
                   </div>
                 </div>
                 <div style="padding:6px;">
-                  <a routerLink="/" [queryParams]="{submit:'1'}" (click)="menuOpen.set(false)" style="display:flex; align-items:center; gap:10px; padding:11px 12px; color:#111827; text-decoration:none; border-radius:10px; font-weight:500;">
+                  <button type="button" (click)="openSubmitDeal()" style="display:flex; width:100%; align-items:center; gap:10px; padding:11px 12px; background:transparent; border:0; cursor:pointer; color:#111827; border-radius:10px; font-size:14px; font-weight:500; text-align:left;">
                     <span style="width:28px; text-align:center;">➕</span><span>Poster un deal</span>
-                  </a>
-                  <button type="button" (click)="logout(); menuOpen.set(false)" style="display:flex; width:100%; align-items:center; gap:10px; padding:11px 12px; background:transparent; border:0; cursor:pointer; color:#374151; border-radius:10px; font-size:14px; font-weight:500;">
+                  </button>
+                  <button type="button" (click)="toggleAlertsFromMenu()" style="display:flex; width:100%; align-items:center; gap:10px; padding:11px 12px; background:transparent; border:0; cursor:pointer; color:#111827; border-radius:10px; font-size:14px; font-weight:500; text-align:left;">
+                    <span style="width:28px; text-align:center;">🔔</span><span>{{ alertsLabel() }}</span>
+                  </button>
+                  <button type="button" (click)="logout(); menuOpen.set(false)" style="display:flex; width:100%; align-items:center; gap:10px; padding:11px 12px; background:transparent; border:0; cursor:pointer; color:#374151; border-radius:10px; font-size:14px; font-weight:500; text-align:left;">
                     <span style="width:28px; text-align:center;">↩</span><span>Se déconnecter</span>
                   </button>
                 </div>
@@ -112,7 +115,16 @@ export class AppComponent implements OnInit {
     window.dispatchEvent(new CustomEvent('open-submit-deal'));
   }
 
-  constructor(private readonly supabase: SupabaseService) {}
+  alertsLabel(): string {
+    return localStorage.getItem('trustdeal_alerts') === '1' ? 'Désactiver les alertes' : 'Activer les alertes';
+  }
+
+  toggleAlertsFromMenu() {
+    this.menuOpen.set(false);
+    window.dispatchEvent(new CustomEvent('toggle-alerts'));
+  }
+
+  constructor(private readonly supabase: SupabaseService, private readonly router: Router) {}
 
   async ngOnInit() {
     const session = await this.supabase.getSession();

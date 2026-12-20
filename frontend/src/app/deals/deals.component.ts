@@ -190,9 +190,6 @@ import { Deal, Interest } from '../models';
           <button class="btn btn-ghost" type="button" (click)="load(page())" [disabled]="loading()">
             {{ loading() ? 'Chargement…' : 'Rafraîchir' }}
           </button>
-          <button class="btn btn-ghost" type="button" (click)="toggleAlerts()">
-            {{ alertsEnabled() ? '🔔 Alertes actives' : '🔕 Activer alertes' }}
-          </button>
           <button class="btn btn-ghost" type="button" (click)="reset()">Réinitialiser</button>
         </div>
       </div>
@@ -384,6 +381,7 @@ export class DealsComponent {
       }
     });
     window.addEventListener('open-submit-deal', () => this.openSubmitModal());
+    window.addEventListener('toggle-alerts', () => this.toggleAlerts());
   }
 
   openSubmitModal(): void {
@@ -512,6 +510,7 @@ export class DealsComponent {
       this.alertSource?.close();
       this.alertSource = null;
       this.alertsEnabled.set(false);
+      localStorage.setItem('trustdeal_alerts', '0');
       return;
     }
     if (!("Notification" in window)) {
@@ -537,6 +536,7 @@ export class DealsComponent {
         // navigateur reconnecte automatiquement; on garde l'état
       };
       this.alertsEnabled.set(true);
+      localStorage.setItem('trustdeal_alerts', '1');
     });
   }
 
