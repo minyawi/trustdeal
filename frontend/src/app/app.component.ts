@@ -27,26 +27,29 @@ import { SupabaseService } from './supabase.service';
 
         <div class="auth-box" style="position:relative;">
           @if (userEmail()) {
-            <button class="btn btn-ghost" type="button" (click)="menuOpen.set(!menuOpen())" style="display:flex;align-items:center;gap:8px; padding:6px 10px;">
-              <span style="width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;">{{ displayName().charAt(0).toUpperCase() }}</span>
-              <span style="max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#111827; font-weight:600; font-size:14px;">{{ displayName() }}</span>
-              <span style="color:#6b7280;">▾</span>
+            <button class="btn btn-ghost" type="button" (click)="menuOpen.set(!menuOpen())" style="display:flex;align-items:center;gap:10px; padding:6px 10px; border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.06); border-radius:999px;">
+              <span style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#3b82f6,#8b5cf6);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px; flex:0 0 32px;">{{ displayName().charAt(0).toUpperCase() }}</span>
+              <span style="max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#ffffff; font-weight:600; font-size:14px;">{{ displayName() }}</span>
+              <span style="color:rgba(255,255,255,.8); font-size:12px;">▾</span>
             </button>
             @if (menuOpen()) {
-              <div style="position:absolute; right:0; top:48px; background:#fff; border:1px solid #e5e7eb; border-radius:14px; box-shadow:0 12px 30px rgba(0,0,0,.10); min-width:260px; z-index:30; overflow:hidden;">
-                <div style="padding:14px; border-bottom:1px solid #f1f5f9; display:flex; gap:12px; align-items:center;">
-                  <div style="width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;">{{ displayName().charAt(0).toUpperCase() }}</div>
+              <div style="position:absolute; right:0; top:52px; background:#ffffff; border:1px solid #e5e7eb; border-radius:16px; box-shadow:0 16px 40px rgba(15,23,42,.14); min-width:280px; z-index:30; overflow:hidden;">
+                <div style="padding:16px; background:linear-gradient(135deg,#f8fbff,#f5f3ff); border-bottom:1px solid #eef2f7; display:flex; gap:12px; align-items:center;">
+                  <div style="width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#3b82f6,#8b5cf6);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800; flex:0 0 46px;">{{ displayName().charAt(0).toUpperCase() }}</div>
                   <div style="min-width:0;">
-                    <div style="font-weight:700; color:#111827;">{{ displayName() }}</div>
-                    <div style="font-size:12px; color:#6b7280; overflow:hidden; text-overflow:ellipsis;">{{ userEmail() }}</div>
-                    <div style="margin-top:4px;"><span style="font-size:11px; background:#eff6ff; color:#2563eb; padding:2px 8px; border-radius:999px;">Membre TrustDeal</span></div>
+                    <div style="font-weight:700; color:#111827; font-size:15px;">{{ displayName() }}</div>
+                    <div style="font-size:12px; color:#6b7280; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ userEmail() }}</div>
+                    <div style="margin-top:6px;"><span style="font-size:11px; background:#eaf2ff; color:#2563eb; padding:3px 8px; border-radius:999px; font-weight:600;">Membre TrustDeal</span></div>
                   </div>
                 </div>
-                <a routerLink="/" [queryParams]="{submit:'1'}" (click)="menuOpen.set(false)" style="display:block; padding:11px 14px; color:#111827; text-decoration:none;">➕ Poster un deal</a>
-                <a routerLink="/interests" (click)="menuOpen.set(false)" style="display:block; padding:11px 14px; color:#111827; text-decoration:none;">⭐ Mes intérêts</a>
-                <a routerLink="/merchants" (click)="menuOpen.set(false)" style="display:block; padding:11px 14px; color:#111827; text-decoration:none;">🛡️ Vendeurs de confiance</a>
-                <div style="border-top:1px solid #f1f5f9;"></div>
-                <button type="button" (click)="logout(); menuOpen.set(false)" style="display:block; width:100%; text-align:left; padding:11px 14px; background:#fff; border:0; cursor:pointer; color:#dc2626;">Se déconnecter</button>
+                <div style="padding:6px;">
+                  <a routerLink="/" [queryParams]="{submit:'1'}" (click)="menuOpen.set(false)" style="display:flex; align-items:center; gap:10px; padding:11px 12px; color:#111827; text-decoration:none; border-radius:10px; font-weight:500;">
+                    <span style="width:28px; text-align:center;">➕</span><span>Poster un deal</span>
+                  </a>
+                  <button type="button" (click)="logout(); menuOpen.set(false)" style="display:flex; width:100%; align-items:center; gap:10px; padding:11px 12px; background:transparent; border:0; cursor:pointer; color:#374151; border-radius:10px; font-size:14px; font-weight:500;">
+                    <span style="width:28px; text-align:center;">↩</span><span>Se déconnecter</span>
+                  </button>
+                </div>
               </div>
             }
           } @else {
