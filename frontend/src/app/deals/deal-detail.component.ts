@@ -124,10 +124,10 @@ import { DealDetail } from '../models';
                       <strong>{{ c.authorName || 'Utilisateur' }}</strong>
                       <span class="small muted">{{ c.createdAt | date:'dd/MM/yyyy HH:mm' }}</span>
                     </div>
-                    <p style="margin:6px 0 0; white-space:pre-wrap;">{{ c.content }}</p>
+                    <p style="margin:6px 0 0; white-space:pre-wrap; color:#1f2937;">{{ c.content }}</p>
                   </div>
                 } @empty {
-                  <p class="small muted" style="margin:0">Aucun commentaire pour le moment. Sois le premier à donner ton avis.</p>
+                  <p class="small muted" style="margin:0; color:#4b5563;">Aucun commentaire pour le moment. Sois le premier à donner ton avis.</p>
                 }
               </div>
             </section>
