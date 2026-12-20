@@ -1,5 +1,5 @@
 import { Component, OnInit, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { SupabaseService } from './supabase.service';
 
@@ -104,6 +104,12 @@ export class AppComponent implements OnInit {
     if (!email) return 'Utilisateur';
     const name = email.split('@')[0] || 'Utilisateur';
     return name.length > 24 ? name.slice(0, 24) : name;
+  }
+
+  async openSubmitDeal() {
+    this.menuOpen.set(false);
+    await this.router.navigate(['/'], { queryParams: { submit: '1' } });
+    window.dispatchEvent(new CustomEvent('open-submit-deal'));
   }
 
   constructor(private readonly supabase: SupabaseService) {}

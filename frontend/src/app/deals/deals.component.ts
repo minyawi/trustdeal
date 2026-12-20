@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService } from '../api.service';
 import { Deal, Interest } from '../models';
 
@@ -309,6 +309,7 @@ import { Deal, Interest } from '../models';
 export class DealsComponent {
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   readonly categories = [
     'High-Tech',
@@ -378,11 +379,17 @@ export class DealsComponent {
     this.load();
     this.route.queryParamMap.subscribe((params) => {
       if (params.get('submit') === '1') {
-        this.showSubmit.set(true);
-        const u = localStorage.getItem('trustdeal_user') || '';
-        if (u) this.currentUser.set(u);
+        this.openSubmitModal();
+        this.router.navigate([], { queryParams: { submit: null }, queryParamsHandling: 'merge', replaceUrl: true });
       }
     });
+    window.addEventListener('open-submit-deal', () => this.openSubmitModal());
+  }
+
+  openSubmitModal(): void {
+    const u = localStorage.getItem('trustdeal_user') || '';
+    if (u) this.currentUser.set(u);
+    this.showSubmit.set(true);
   }
 
   loadInterests(): void {
