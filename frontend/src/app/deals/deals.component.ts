@@ -376,12 +376,13 @@ export class DealsComponent {
     this.loadSources();
     this.loadInterests();
     this.load();
-    const submit = this.route.snapshot.queryParamMap.get('submit');
-    if (submit === '1') {
-      this.showSubmit.set(true);
-      const u = localStorage.getItem('trustdeal_user') || '';
-      if (u) this.currentUser.set(u);
-    }
+    this.route.queryParamMap.subscribe((params) => {
+      if (params.get('submit') === '1') {
+        this.showSubmit.set(true);
+        const u = localStorage.getItem('trustdeal_user') || '';
+        if (u) this.currentUser.set(u);
+      }
+    });
   }
 
   loadInterests(): void {
