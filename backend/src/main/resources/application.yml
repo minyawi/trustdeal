@@ -59,12 +59,14 @@ trustdeal:
       locale: ${GOOGLE_DEALS_LOCALE:fr}
       tbs: ${GOOGLE_DEALS_TBS:qdr:w}
       queries:
-        - "promotion high-tech smartphone ordinateur TV"
-        - "promotion maison cuisine électroménager aspirateur"
-        - "promotion mode chaussures vêtements"
-        - "promotion beauté santé"
-        - "promotion sport loisirs jardin bricolage"
-        - "promotion carrefour leclerc intermarché auchan courses"
+        - "promotion high-tech smartphone ordinateur TV console"
+        - "promotion électroménager cuisine aspirateur maison"
+        - "promotion mode chaussures vêtements sneakers"
+        - "promotion beauté santé parfum hygiène"
+        - "promotion sport fitness vélo running"
+        - "promotion jardin bricolage outils auto"
+        - "promotion jouets enfants bébé puériculture"
+        - "promotion gaming jeux vidéo PC accessoires"
     amazon:
       # Deals Amazon via SerpApi (engine=amazon). 1 requête = 1 appel.
       enabled: ${AMAZON_DEALS_ENABLED:false}
