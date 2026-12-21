@@ -66,7 +66,7 @@ trustdeal:
         - "promotion sport fitness vélo running"
         - "promotion jardin bricolage outils auto"
         - "promotion jouets enfants bébé puériculture"
-        - "promotion gaming jeux vidéo PC accessoires"
+        - "promotion supermarché courses carrefour auchan leclerc intermarché lidl soldes"
     amazon:
       # Deals Amazon via SerpApi (engine=amazon). 1 requête = 1 appel.
       enabled: ${AMAZON_DEALS_ENABLED:false}

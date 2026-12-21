@@ -175,6 +175,7 @@ public class AmazonDealsConnector implements OfferConnector {
         if (containsAny(t, "jouet", "lego", "poupon", "bébé", "couches")) return "Enfants";
         if (containsAny(t, "croquette", "chien", "chat", "animal")) return "Animaux";
         if (containsAny(t, "jardin", "tondeuse", "perceuse", "bricolage", "outil")) return "Jardin & Bricolage";
+        if (containsAny(t, "courses", "supermarché", "supermarche", "alimentaire", "boisson", "lessive", "épicerie")) return "Alimentation";
         return "Divers";
     }
 
