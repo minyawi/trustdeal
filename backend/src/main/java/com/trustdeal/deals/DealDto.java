@@ -29,6 +29,7 @@ public record DealDto(
         List<String> flags,
         String imageUrl,
         boolean featured,
-        String hotLevel
+        String hotLevel,
+        boolean urlVerified
 ) {
 }

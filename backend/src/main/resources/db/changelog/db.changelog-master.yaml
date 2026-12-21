@@ -15,3 +15,5 @@ databaseChangeLog:
       file: db/changelog/007-deal-community.sql
   - include:
       file: db/changelog/008-comment-replies-likes.sql
+  - include:
+      file: db/changelog/009-offer-url-verification.sql

@@ -84,10 +84,13 @@ import { DealDetail } from '../models';
                 </div>
               }
 
-              <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px">
+              <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; align-items:center;">
                 <a class="btn" [href]="d.deal.url" target="_blank" rel="noopener">
-                  Voir l'offre
+                  {{ d.deal.urlVerified ? "Voir l'offre" : "Rechercher chez le marchand" }}
                 </a>
+                @if (!d.deal.urlVerified) {
+                  <span class="small muted">Lien produit exact non confirmé — recherche marchand proposée.</span>
+                }
                 <span class="btn btn-ghost" style="cursor: default">
                   Score deal {{ d.deal.dealScore | number: '1.0-1' }}/100
                 </span>

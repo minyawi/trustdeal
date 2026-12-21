@@ -220,7 +220,8 @@ public class DealService {
                 flags,
                 offer.getImageUrl(),
                 offer.isFeatured(),
-                offer.getHotLevel()
+                offer.getHotLevel(),
+                offer.isUrlVerified()
         );
     }
 

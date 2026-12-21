@@ -153,7 +153,7 @@ public class GoogleDealsConnector implements OfferConnector {
                     null, null, null, null, null, null, null, null, null
             );
             offers.set(i, new RawOffer(o.externalId(), o.gtin(), o.title(), o.brand(), o.category(), o.description(),
-                    merchant, o.price(), o.listPrice(), o.shipping(), o.currency(), fallback, o.inStock(), o.couponCode(), o.imageUrl(), o.hotLevel()));
+                    merchant, o.price(), o.listPrice(), o.shipping(), o.currency(), fallback, o.inStock(), o.couponCode(), o.imageUrl(), o.hotLevel(), false, fallback));
         }
         log.info("Google Shopping: {} offre(s) total (promo uniquement)", offers.size());
         return offers;
@@ -350,6 +350,7 @@ public class GoogleDealsConnector implements OfferConnector {
                 null, null, null, null, null, null, null, null, null
         );
 
+        boolean directMerchantLink = !isGoogleUrl(link);
         RawOffer offer = new RawOffer(
                 externalId,
                 "google-shopping-" + Integer.toHexString(title.toLowerCase(Locale.ROOT).hashCode()),
@@ -366,7 +367,9 @@ public class GoogleDealsConnector implements OfferConnector {
                 null,
                 null,
                 image,
-                hotLevel
+                hotLevel,
+                directMerchantLink,
+                directMerchantLink ? null : link
         );
         String immersiveApi = firstNonBlank(text(item, "serpapi_immersive_product_api"), text(item, "immersive_product_page_token"));
         // si token seul, construire l'URL API
@@ -410,7 +413,7 @@ public class GoogleDealsConnector implements OfferConnector {
                 if (merchantUrl == null) {
                     merchantUrl = resolveOneMerchantUrl(o);
                 }
-                if (merchantUrl != null && !isGoogleUrl(merchantUrl)) {
+                if (merchantUrl != null && !isGoogleUrl(merchantUrl) && isLikelyReachable(merchantUrl)) {
                     String domain = domainOf(hostOf(merchantUrl));
                     if (domain == null || domain.isBlank() || "unknown".equals(domain)) {
                         domain = slugDomain(o.merchant() == null ? null : o.merchant().name());
@@ -426,7 +429,8 @@ public class GoogleDealsConnector implements OfferConnector {
                     offers.set(i, new RawOffer(
                             o.externalId(), o.gtin(), o.title(), o.brand(), o.category(), o.description(),
                             merchant, o.price(), o.listPrice(), o.shipping(), o.currency(),
-                            merchantUrl, o.inStock(), o.couponCode(), o.imageUrl(), o.hotLevel()
+                            merchantUrl, o.inStock(), o.couponCode(), o.imageUrl(), o.hotLevel(),
+                            true, o.fallbackUrl() != null ? o.fallbackUrl() : o.url()
                     ));
                     log.info("URL marchande résolue pour '{}': {}", o.title(), domain);
                 }
@@ -498,6 +502,28 @@ public class GoogleDealsConnector implements OfferConnector {
                     || host.endsWith("igraal.com") || host.endsWith("idealo.fr")) continue;
             if (!out.contains(link)) out.add(link);
             if (out.size() >= 10) return;
+        }
+    }
+
+    private boolean isLikelyReachable(String url) {
+        try {
+            java.net.http.HttpClient client = java.net.http.HttpClient.newBuilder()
+                    .connectTimeout(Duration.ofSeconds(5))
+                    .followRedirects(java.net.http.HttpClient.Redirect.NORMAL)
+                    .build();
+            java.net.http.HttpRequest req = java.net.http.HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(8))
+                    .method("HEAD", java.net.http.HttpRequest.BodyPublishers.noBody())
+                    .header("User-Agent", "Mozilla/5.0")
+                    .build();
+            java.net.http.HttpResponse<Void> resp = client.send(req, java.net.http.HttpResponse.BodyHandlers.discarding());
+            int code = resp.statusCode();
+            if (code >= 200 && code < 400) return true;
+            // some sites block HEAD
+            if (code == 405 || code == 403) return true;
+            return false;
+        } catch (Exception e) {
+            return false;
         }
     }
 

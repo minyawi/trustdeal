@@ -214,6 +214,10 @@ public class OfferIngestionService {
                     : raw.shipping().setScale(2, RoundingMode.HALF_UP));
             offer.setCurrency(hasText(raw.currency()) ? raw.currency().trim().toUpperCase(Locale.ROOT) : "EUR");
             offer.setUrl(raw.url().trim());
+            offer.setUrlVerified(raw.urlVerified());
+            if (raw.fallbackUrl() != null && !raw.fallbackUrl().isBlank()) {
+                offer.setFallbackUrl(raw.fallbackUrl().trim());
+            }
             offer.setInStock(raw.inStock() == null || raw.inStock());
             offer.setCouponCode(hasText(raw.couponCode()) ? raw.couponCode().trim() : null);
             if (hasText(raw.imageUrl())) {

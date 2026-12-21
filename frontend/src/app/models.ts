@@ -41,6 +41,7 @@ export interface Deal {
   imageUrl?: string | null;
   featured?: boolean;
   hotLevel?: string | null;
+  urlVerified?: boolean;
 }
 
 export interface PricePoint {

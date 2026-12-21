@@ -158,7 +158,9 @@ public class AmazonDealsConnector implements OfferConnector {
                 null,
                 null,
                 image,
-                hotLevel
+                hotLevel,
+                true,
+                null
         );
     }
 

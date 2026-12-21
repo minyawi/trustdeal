@@ -30,6 +30,9 @@ public class Offer {
     private BigDecimal shipping;
     private String currency;
     private String url;
+    private boolean urlVerified = false;
+    @Column(name = "fallback_url", length = 1000)
+    private String fallbackUrl;
     private boolean inStock;
     private String couponCode;
     private String imageUrl;
