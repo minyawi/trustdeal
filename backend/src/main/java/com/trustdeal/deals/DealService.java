@@ -79,6 +79,10 @@ public class DealService {
         List<DealDto> all = candidates.stream()
                 .map(o -> toDeal(o, interests, allowHistory))
                 .filter(d -> {
+                    // Par défaut on n'affiche que des offres sûres avec lien vérifié.
+                    if (!d.urlVerified() || d.suspicious() || "ÉLEVÉ".equals(d.trustLevel())) {
+                        return false;
+                    }
                     if (Boolean.TRUE.equals(promoOnly) && !d.promo()) {
                         return false;
                     }
