@@ -8,6 +8,7 @@ import com.trustdeal.repo.MerchantRepository;
 import com.trustdeal.repo.OfferRepository;
 import com.trustdeal.repo.PricePointRepository;
 import com.trustdeal.repo.ProductRepository;
+import com.trustdeal.trust.CompanyVerificationService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,15 +26,18 @@ public class DealSubmissionService {
     private final MerchantRepository merchantRepository;
     private final ProductRepository productRepository;
     private final PricePointRepository pricePointRepository;
+    private final CompanyVerificationService verificationService;
 
     public DealSubmissionService(OfferRepository offerRepository,
                                  MerchantRepository merchantRepository,
                                  ProductRepository productRepository,
-                                 PricePointRepository pricePointRepository) {
+                                 PricePointRepository pricePointRepository,
+                                 CompanyVerificationService verificationService) {
         this.offerRepository = offerRepository;
         this.merchantRepository = merchantRepository;
         this.productRepository = productRepository;
         this.pricePointRepository = pricePointRepository;
+        this.verificationService = verificationService;
     }
 
     @Transactional
@@ -83,6 +87,15 @@ public class DealSubmissionService {
                     m.setHasContactPage(true);
                     m.setIncidents(0);
                     m.setDescription("Marchand ajouté par la communauté.");
+                    try {
+                        CompanyVerificationService.CompanyMatch match = verificationService.findBestMatch(m.getName(), m.getDomain());
+                        if (match != null) {
+                            m.setLegalName(match.legalName());
+                            m.setSiren(match.siren());
+                            m.setVerified(true);
+                            m.setDescription("Entreprise vérifiée via Annuaire des Entreprises.");
+                        }
+                    } catch (Exception ignored) {}
                     return merchantRepository.save(m);
                 });
 

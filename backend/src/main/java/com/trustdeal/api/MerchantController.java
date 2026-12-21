@@ -2,10 +2,9 @@ package com.trustdeal.api;
 
 import com.trustdeal.domain.Merchant;
 import com.trustdeal.repo.MerchantRepository;
+import com.trustdeal.trust.CompanyVerificationService;
 import com.trustdeal.trust.TrustEngine;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.Comparator;
 import java.util.List;
@@ -16,10 +15,13 @@ public class MerchantController {
 
     private final MerchantRepository merchantRepository;
     private final TrustEngine trustEngine;
+    private final CompanyVerificationService verificationService;
 
-    public MerchantController(MerchantRepository merchantRepository, TrustEngine trustEngine) {
+    public MerchantController(MerchantRepository merchantRepository, TrustEngine trustEngine,
+                              CompanyVerificationService verificationService) {
         this.merchantRepository = merchantRepository;
         this.trustEngine = trustEngine;
+        this.verificationService = verificationService;
     }
 
     @GetMapping
@@ -28,6 +30,22 @@ public class MerchantController {
                 .map(this::toDto)
                 .sorted(Comparator.comparingDouble((MerchantTrustDto d) -> d.trust().score()).reversed())
                 .toList();
+    }
+
+    @PostMapping("/{id}/verify")
+    public MerchantTrustDto verify(@PathVariable Long id) {
+        Merchant merchant = merchantRepository.findById(id).orElseThrow();
+        CompanyVerificationService.CompanyMatch match = verificationService.findBestMatch(merchant.getName(), merchant.getDomain());
+        if (match != null) {
+            merchant.setLegalName(match.legalName());
+            merchant.setSiren(match.siren());
+            merchant.setVerified(true);
+            if (merchant.getDescription() == null || merchant.getDescription().isBlank()) {
+                merchant.setDescription("Entreprise vérifiée via Annuaire des Entreprises.");
+            }
+            merchant = merchantRepository.save(merchant);
+        }
+        return toDto(merchant);
     }
 
     private MerchantTrustDto toDto(Merchant merchant) {
